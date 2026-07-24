@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle } from 'lucide-react';
+import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle, ListChecks } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
@@ -291,9 +291,19 @@ export function CoachDetails() {
       {/* HALL DE TÍTULOS */}
       {hallItems.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-2xl font-bold tracking-tight mb-4 flex items-center gap-2">
-            <Trophy className="w-6 h-6 text-yellow-500" /> Hall de Títulos
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+              <Trophy className="w-6 h-6 text-yellow-500" /> Hall de Títulos
+            </h2>
+            <Link 
+              to={`/coaches/${coach.id}/checklist`}
+              className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-md text-sm font-medium transition-colors"
+            >
+              <ListChecks className="w-4 h-4" /> 
+              <span className="hidden sm:inline">Checklist de Troféus</span>
+              <span className="sm:hidden">Checklist</span>
+            </Link>
+          </div>
           <div 
             ref={scrollRef}
             onMouseDown={handleMouseDown}

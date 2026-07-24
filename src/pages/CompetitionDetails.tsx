@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Trophy, Plus } from 'lucide-react';
+import { ArrowLeft, Trophy, Plus, ListOrdered } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { PageContainer } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
@@ -376,6 +376,15 @@ export function CompetitionDetails() {
                   </div>
                 </div>
               )}
+              
+              <div className="pt-4 border-t mt-4">
+                <Link 
+                  to={`/competitions/${competition.id}/ranking`}
+                  className="flex items-center justify-center gap-2 w-full px-4 py-2 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-lg text-sm font-bold transition-colors shadow-sm"
+                >
+                  <ListOrdered className="w-4 h-4" /> Ver Ranking Completo de Técnicos
+                </Link>
+              </div>
 
             </AppCardContent>
           </AppCard>
