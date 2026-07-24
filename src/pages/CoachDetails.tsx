@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle, ListChecks } from 'lucide-react';
+import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle, ListChecks, Share2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
@@ -10,6 +10,7 @@ import { Modal } from '../components/common/Modal';
 import { CoachTeamForm } from '../components/forms/CoachTeamForm';
 import { CoachTitleForm } from '../components/forms/CoachTitleForm';
 import { CoachRelegationForm } from '../components/forms/CoachRelegationForm';
+import { CoachCardModal } from '../components/CoachCardModal';
 import { 
   coachRepository, 
   coachTeamRepository, 
@@ -44,6 +45,7 @@ export function CoachDetails() {
   const [isTitleModalOpen, setIsTitleModalOpen] = useState(false);
   const [isRelegationModalOpen, setIsRelegationModalOpen] = useState(false);
   const [hallModalData, setHallModalData] = useState<{ comp: Competition, titles: CoachTitle[] } | null>(null);
+  const [isCardModalOpen, setIsCardModalOpen] = useState(false);
   
   const [editingTeam, setEditingTeam] = useState<CoachTeam | undefined>();
   const [editingTitle, setEditingTitle] = useState<CoachTitle | undefined>();
@@ -235,13 +237,22 @@ export function CoachDetails() {
         title={coach.nome} 
         description={`Detalhes da carreira do técnico ${coach.nacionalidade}`}
         actions={
-          <Link 
-            to="/coaches"
-            className="flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Voltar
-          </Link>
+          <div className="flex items-center gap-2">
+            <button 
+              onClick={() => setIsCardModalOpen(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground font-medium rounded-md hover:bg-primary/90 transition-colors"
+            >
+              <Share2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Gerar Card</span>
+            </button>
+            <Link 
+              to="/coaches"
+              className="flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Voltar
+            </Link>
+          </div>
         }
       />
 
@@ -1025,6 +1036,13 @@ export function CoachDetails() {
         />
       </Modal>
 
+      <CoachCardModal 
+        isOpen={isCardModalOpen}
+        onClose={() => setIsCardModalOpen(false)}
+        coach={coach}
+        passagens={passagens}
+        hallItems={hallItems as any}
+      />
     </PageContainer>
   );
 }
