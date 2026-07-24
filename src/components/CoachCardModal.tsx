@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import domtoimage from 'dom-to-image-more';
 import { Download, Share2, Trophy } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -33,6 +33,21 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const coachTeams = uniqueTeamIds.map(id => teams.find(t => t.id === id)).filter(Boolean) as Team[];
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
+
+  const getCoachRank = (titlesCount: number, clubsCount: number, nationalCount: number) => {
+    if (titlesCount >= 50) return 'Treinador Imortal';
+    if (titlesCount >= 30) return 'Lenda Viva';
+    if (nationalCount >= 10) return 'Mestre das Nações';
+    if (titlesCount >= 16) return 'Mestre da Tática';
+    if (clubsCount >= 15) return 'Andarilho da Bola';
+    if (titlesCount >= 6) return 'Treinador Consagrado';
+    if (nationalCount >= 3) return 'Comandante Internacional';
+    if (titlesCount >= 1) return 'Treinador Experiente';
+    if (clubsCount >= 5) return 'Treinador Persistente';
+    return 'Treinador Iniciante';
+  };
+
+  const [nameColor, setNameColor] = useState('#ffffff');
 
   const generateCanvas = async (): Promise<Blob | null> => {
     if (!cardRef.current) return null;
@@ -192,10 +207,23 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Card do Treinador">
       <div className="flex flex-col items-center pb-4 max-h-[80vh] overflow-y-auto">
+        {/* Actions Bar */}
+        <div className="w-[360px] sm:w-[400px] flex justify-between items-center mb-4 shrink-0">
+          <div className="flex items-center gap-2 bg-secondary/30 px-3 py-1.5 rounded-lg">
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cor do Nome</label>
+            <input 
+              type="color" 
+              value={nameColor}
+              onChange={(e) => setNameColor(e.target.value)}
+              className="w-6 h-6 p-0 border-0 rounded cursor-pointer bg-transparent"
+            />
+          </div>
+        </div>
+
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="shrink-0 relative w-80 min-h-[450px] pt-6 px-6 pb-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-[360px] sm:w-[400px] pt-10 px-8 pb-10 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -207,10 +235,17 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
             {coach.nome.substring(0, 2).toUpperCase()}
           </div>
           
-          <h2 className="mt-4 text-2xl font-black uppercase tracking-wider text-center z-10 leading-tight">
-            {coach.nome}
-          </h2>
-          <p className="text-yellow-400 font-bold text-sm tracking-widest uppercase mb-4 z-10 shrink-0">Treinador Lendário</p>
+          <div className="text-center mt-4 z-10">
+            <h2 
+              className="text-2xl font-black uppercase tracking-wider text-center leading-tight"
+              style={{ color: nameColor }}
+            >
+              {coach.nome}
+            </h2>
+            <div className="text-yellow-400 font-bold text-sm tracking-widest uppercase mb-4">
+              {getCoachRank(totalTitulos, clubes.length, selecoes.length)}
+            </div>
+          </div>
 
           {/* Divider */}
           <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-2 z-10 shrink-0" />
