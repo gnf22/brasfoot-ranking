@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Save } from 'lucide-react';
+import { Save, Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
-import { competitionRepository, competitionWeightRepository } from '../repositories';
+import { 
+  competitionRepository, 
+  competitionWeightRepository,
+  coachRepository,
+  teamRepository,
+  seasonRepository,
+  coachTeamRepository,
+  coachTitleRepository,
+  teamTitleRepository,
+  coachRelegationRepository
+} from '../repositories';
 import type { CompetitionWeight } from '../models';
 
 export function Settings() {
   const queryClient = useQueryClient();
 
   const [weights, setWeights] = useState<Record<string, Omit<CompetitionWeight, 'id'>>>({});
+  const [isExporting, setIsExporting] = useState(false);
 
   const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
   const { data: weightsData = [], isLoading: loadingWeights } = useQuery({ queryKey: ['competition-weights'], queryFn: () => competitionWeightRepository.getAll() });
@@ -56,6 +67,68 @@ export function Settings() {
 
   const handleSave = () => {
     saveMutation.mutate();
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      setIsExporting(true);
+      toast.loading('Gerando backup, aguarde...', { id: 'backup' });
+      
+      const [
+        coaches,
+        teams,
+        competitionsData,
+        seasons,
+        weights,
+        coachTeams,
+        coachTitles,
+        teamTitles,
+        coachRelegations
+      ] = await Promise.all([
+        coachRepository.getAll(),
+        teamRepository.getAll(),
+        competitionRepository.getAll(),
+        seasonRepository.getAll(),
+        competitionWeightRepository.getAll(),
+        coachTeamRepository.getAll(),
+        coachTitleRepository.getAll(),
+        teamTitleRepository.getAll(),
+        coachRelegationRepository.getAll()
+      ]);
+
+      const backupData = {
+        timestamp: new Date().toISOString(),
+        version: '1.0',
+        data: {
+          coaches,
+          teams,
+          competitions: competitionsData,
+          seasons,
+          competitionWeights: weights,
+          coachTeams,
+          coachTitles,
+          teamTitles,
+          coachRelegations
+        }
+      };
+
+      const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `brasfoot-backup-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      
+      toast.success('Backup exportado com sucesso!', { id: 'backup' });
+    } catch (error) {
+      console.error('Erro ao exportar backup:', error);
+      toast.error('Erro ao gerar backup', { id: 'backup' });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -141,6 +214,30 @@ export function Settings() {
               </table>
             </div>
           )}
+        </AppCardContent>
+      </AppCard>
+
+      <AppCard className="mt-8 border-red-500/20">
+        <AppCardContent className="p-0">
+          <div className="p-6 border-b bg-red-500/5">
+            <h3 className="text-lg font-semibold text-red-500">Gerenciamento de Dados</h3>
+            <p className="text-sm text-muted-foreground mt-1">
+              Opções avançadas de dados para o sistema. Exporte os dados regularmente para backup.
+            </p>
+          </div>
+          <div className="p-6">
+            <button
+              onClick={handleExportBackup}
+              disabled={isExporting}
+              className="bg-muted text-foreground px-4 py-2 rounded-md font-medium flex items-center gap-2 hover:bg-muted/80 border transition-colors disabled:opacity-50"
+            >
+              <Download size={18} className={isExporting ? 'animate-bounce' : ''} />
+              {isExporting ? 'Gerando...' : 'Exportar Backup Completo (JSON)'}
+            </button>
+            <p className="text-xs text-muted-foreground mt-2">
+              Esta ação irá baixar todos os registros do Firestore em um único arquivo JSON. Pode demorar alguns segundos dependendo da quantidade de dados.
+            </p>
+          </div>
         </AppCardContent>
       </AppCard>
     </PageContainer>
