@@ -23,8 +23,9 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   
   const totalTitulos = hallItems.reduce((acc, item) => acc + item.list.length, 0);
 
-  // Filter unique teams
-  const uniqueTeamIds = Array.from(new Set(passagens.map(p => p.teamId)));
+  // Filter unique teams by chronological order
+  const sortedPassagens = [...passagens].sort((a, b) => a.anoInicio - b.anoInicio);
+  const uniqueTeamIds = Array.from(new Set(sortedPassagens.map(p => p.teamId)));
   const coachTeams = uniqueTeamIds.map(id => teams.find(t => t.id === id)).filter(Boolean) as Team[];
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
@@ -77,7 +78,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="relative w-80 min-h-[450px] bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl p-6 border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="relative w-80 h-auto min-h-[450px] pb-10 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl p-6 border border-slate-700 text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -116,7 +117,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-4 z-10 shrink-0" />
 
           {/* Titles */}
-          <div className="w-full flex-1 flex flex-col justify-center gap-2 z-10">
+          <div className="w-full flex flex-col justify-center gap-2 z-10 shrink-0">
             <p className="text-[10px] uppercase text-slate-400 text-center tracking-widest mb-1 shrink-0">Conquistas</p>
             <div className="flex flex-wrap items-center justify-center gap-3">
               {hallItems.length > 0 ? hallItems.map((item, idx) => (
@@ -139,7 +140,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           )}
 
           {/* Teams Grid */}
-          <div className="w-full flex flex-col items-center gap-3 z-10 pb-6">
+          <div className="w-full flex flex-col items-center gap-3 z-10">
             {clubes.length > 0 && (
               <div className="flex flex-col items-center gap-2 w-full">
                 <p className="text-[9px] uppercase text-slate-400 tracking-widest">Clubes</p>
