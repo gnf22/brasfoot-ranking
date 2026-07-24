@@ -34,25 +34,59 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
-  const handleDownload = async () => {
-    if (!cardRef.current) return;
-    const toastId = toast.loading('Gerando imagem...');
+  const generateCanvas = async () => {
+    if (!cardRef.current) return null;
+    
+    const imgs = cardRef.current.querySelectorAll('img');
+    const originalSrcs = new Map<HTMLImageElement, string>();
+    const blobUrls: string[] = [];
+
+    for (let i = 0; i < imgs.length; i++) {
+      const img = imgs[i];
+      if (img.src.startsWith('http') && !img.src.startsWith(window.location.origin) && !img.src.startsWith('blob:')) {
+        originalSrcs.set(img, img.src);
+        try {
+          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
+          const response = await fetch(proxyUrl);
+          if (!response.ok) throw new Error('Proxy failed');
+          const blob = await response.blob();
+          const blobUrl = URL.createObjectURL(blob);
+          blobUrls.push(blobUrl);
+          
+          await new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+            img.src = blobUrl;
+          });
+        } catch (err) {
+          console.warn('Failed to load image via proxy', img.src);
+        }
+      }
+    }
+
     try {
       const canvas = await html2canvas(cardRef.current, { 
         backgroundColor: null, 
         scale: 3, 
         useCORS: true, 
-        allowTaint: false,
-        onclone: (_doc, el) => {
-          const imgs = el.querySelectorAll('img');
-          imgs.forEach(img => {
-            if (img.src && img.src.startsWith('http') && !img.src.startsWith(window.location.origin)) {
-              img.crossOrigin = 'anonymous';
-              img.src = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
-            }
-          });
-        }
+        allowTaint: false
       });
+      return canvas;
+    } finally {
+      originalSrcs.forEach((src, img) => {
+        img.src = src;
+      });
+      blobUrls.forEach(url => URL.revokeObjectURL(url));
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!cardRef.current) return;
+    const toastId = toast.loading('Gerando imagem...');
+    try {
+      const canvas = await generateCanvas();
+      if (!canvas) throw new Error('Canvas nulo');
+      
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
@@ -69,21 +103,8 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     if (!cardRef.current) return;
     const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await html2canvas(cardRef.current, { 
-        backgroundColor: null, 
-        scale: 3, 
-        useCORS: true, 
-        allowTaint: false,
-        onclone: (_doc, el) => {
-          const imgs = el.querySelectorAll('img');
-          imgs.forEach(img => {
-            if (img.src && img.src.startsWith('http') && !img.src.startsWith(window.location.origin)) {
-              img.crossOrigin = 'anonymous';
-              img.src = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
-            }
-          });
-        }
-      });
+      const canvas = await generateCanvas();
+      if (!canvas) throw new Error('Canvas nulo');
       
       canvas.toBlob(async (blob) => {
         if (!blob) {
