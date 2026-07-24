@@ -2,6 +2,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '../common/Input';
+import { ImageUploadInput } from '../common/ImageUploadInput';
 import type { Team } from '../../models';
 
 const nationalTeamSchema = z.object({
@@ -23,7 +24,7 @@ interface NationalTeamFormProps {
 }
 
 export function NationalTeamForm({ initialData, onSubmit, onCancel, isLoading }: NationalTeamFormProps) {
-  const { register, handleSubmit, formState: { errors } } = useForm<NationalTeamFormData>({
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<NationalTeamFormData>({
     resolver: zodResolver(nationalTeamSchema),
     defaultValues: {
       nome: initialData?.nome || '',
@@ -48,10 +49,11 @@ export function NationalTeamForm({ initialData, onSubmit, onCancel, isLoading }:
           error={errors.nome?.message} 
           placeholder="Ex: Brasil"
         />
-        <Input 
+        <ImageUploadInput 
           label="URL da Bandeira/Escudo" 
-          {...register('escudo')} 
+          registration={register('escudo')} 
           error={errors.escudo?.message} 
+          onImageBase64={(b64) => setValue('escudo', b64)}
         />
         
         <div>

@@ -3,6 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '../common/Input';
 import { Select } from '../common/Select';
+import { ImageUploadInput } from '../common/ImageUploadInput';
 import type { Competition } from '../../models';
 
 const competitionSchema = z.object({
@@ -25,7 +26,7 @@ interface CompetitionFormProps {
 }
 
 export function CompetitionForm({ initialData, onSubmit, onCancel, isLoading }: CompetitionFormProps) {
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<CompetitionFormData>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<CompetitionFormData>({
     resolver: zodResolver(competitionSchema),
     defaultValues: {
       nome: initialData?.nome || '',
@@ -83,15 +84,17 @@ export function CompetitionForm({ initialData, onSubmit, onCancel, isLoading }: 
           />
         )}
 
-        <Input 
+        <ImageUploadInput 
           label="URL do Logo" 
-          {...register('logo')} 
+          registration={register('logo')} 
           error={errors.logo?.message} 
+          onImageBase64={(b64) => setValue('logo', b64)}
         />
-        <Input 
+        <ImageUploadInput 
           label="URL do Troféu" 
-          {...register('logoTrofeu')} 
+          registration={register('logoTrofeu')} 
           error={errors.logoTrofeu?.message} 
+          onImageBase64={(b64) => setValue('logoTrofeu', b64)}
         />
         <div className="flex items-center space-x-2 pt-6">
           <input 
