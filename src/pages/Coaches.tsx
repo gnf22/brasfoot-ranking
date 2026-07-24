@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -12,31 +13,18 @@ import type {  Coach  } from '../models';
 
 export function Coaches() {
   const { isAdmin } = useAuth();
-  const [coaches, setCoaches] = useState<Coach[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  const { data: coaches = [], isLoading } = useQuery({
+    queryKey: ['coaches'],
+    queryFn: () => coachRepository.getAll()
+  });
+
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCoach, setSelectedCoach] = useState<Coach | undefined>(undefined);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    loadCoaches();
-  }, []);
-
-  const loadCoaches = async () => {
-    setIsLoading(true);
-    try {
-      const data = await coachRepository.getAll();
-      setCoaches(data);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar técnicos');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleOpenModal = (coach?: Coach) => {
     setSelectedCoach(coach);
@@ -48,36 +36,46 @@ export function Coaches() {
     setSelectedCoach(undefined);
   };
 
-  const handleSave = async (data: any) => {
-    setIsSaving(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => {
       if (selectedCoach) {
         await coachRepository.update(selectedCoach.id, data);
-        toast.success('Técnico atualizado com sucesso!');
+        return 'Técnico atualizado com sucesso!';
       } else {
         await coachRepository.create(data);
-        toast.success('Técnico criado com sucesso!');
+        return 'Técnico criado com sucesso!';
       }
+    },
+    onSuccess: (message) => {
+      toast.success(message);
+      queryClient.invalidateQueries({ queryKey: ['coaches'] });
       handleCloseModal();
-      loadCoaches();
-    } catch (error) {
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao salvar técnico');
-    } finally {
-      setIsSaving(false);
     }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => coachRepository.delete(id),
+    onSuccess: () => {
+      toast.success('Técnico excluído com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['coaches'] });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error('Erro ao excluir técnico');
+    }
+  });
+
+  const handleSave = (data: any) => {
+    saveMutation.mutate(data);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (window.confirm('Tem certeza que deseja excluir este técnico?')) {
-      try {
-        await coachRepository.delete(id);
-        toast.success('Técnico excluído com sucesso!');
-        loadCoaches();
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir técnico');
-      }
+      deleteMutation.mutate(id);
     }
   };
 
@@ -231,7 +229,7 @@ export function Coaches() {
           initialData={selectedCoach} 
           onSubmit={handleSave} 
           onCancel={handleCloseModal}
-          isLoading={isSaving}
+          isLoading={saveMutation.isPending}
         />
       </Modal>
     </PageContainer>

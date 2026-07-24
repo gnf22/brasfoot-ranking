@@ -18,7 +18,7 @@ interface TeamTitleFormProps {
   teamId: string;
   competitions: Competition[];
   seasons: Season[];
-  onSubmit: (data: Omit<TeamTitle, 'id'>) => Promise<void>;
+  onSubmit: (data: Omit<TeamTitle, 'id'>) => void | Promise<void>;
   onCancel: () => void;
   isLoading?: boolean;
 }

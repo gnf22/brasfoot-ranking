@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Trophy, X, Plus, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -31,13 +32,23 @@ interface SeasonData {
 export function NationalTeamDetails() {
   const { id } = useParams<{ id: string }>();
   const { isAdmin } = useAuth();
+  const queryClient = useQueryClient();
   
   const [team, setTeam] = useState<Team | null>(null);
   const [seasonsData, setSeasonsData] = useState<SeasonData[]>([]);
   const [allTitles, setAllTitles] = useState<{ title: CoachTitle | TeamTitle; competition: Competition; coach?: Coach; season: Season }[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
+  const { data: qTeam, isLoading: qLoadingTeam } = useQuery({ queryKey: ['team', id], queryFn: () => teamRepository.getById(id!), enabled: !!id });
+  const { data: qPassagens = [], isLoading: qLoadingPassagens } = useQuery({ queryKey: ['coach-teams'], queryFn: () => coachTeamRepository.getAll() });
+  const { data: qTitles = [], isLoading: qLoadingTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
+  const { data: qAiTitles = [], isLoading: qLoadingAiTitles } = useQuery({ queryKey: ['team-ai-titles', id], queryFn: () => teamTitleRepository.getByTeamId(id!), enabled: !!id });
+  const { data: qCoaches = [], isLoading: qLoadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
+  const { data: qComps = [], isLoading: qLoadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
+  const { data: qSeasons = [], isLoading: qLoadingSeasons } = useQuery({ queryKey: ['seasons'], queryFn: () => seasonRepository.getAll() });
+
+  const isLoading = qLoadingTeam || qLoadingPassagens || qLoadingTitles || qLoadingAiTitles || qLoadingCoaches || qLoadingComps || qLoadingSeasons;
   
   const [isTeamTitleModalOpen, setIsTeamTitleModalOpen] = useState(false);
   const [editingTeamTitle, setEditingTeamTitle] = useState<TeamTitle | undefined>();
@@ -45,38 +56,25 @@ export function NationalTeamDetails() {
   const [hallModalData, setHallModalData] = useState<{ comp: Competition, titles: { title: CoachTitle | TeamTitle; coach?: Coach; season: Season }[] } | null>(null);
 
   useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
+    if (isLoading || !qTeam) return;
 
-  const loadData = async (teamId: string) => {
-    setIsLoading(true);
-    try {
-      const t = await teamRepository.getById(teamId);
-      if (!t) {
-        toast.error('Seleção não encontrada');
-        setIsLoading(false);
-        return;
-      }
-      setTeam(t);
+    const t = qTeam;
+    setTeam(t);
 
-      const [passagens, titles, aiTitlesRaw, coaches, comps, seasonsData] = await Promise.all([
-        coachTeamRepository.getAll(),
-        coachTitleRepository.getAll(),
-        teamTitleRepository.getByTeamId(teamId),
-        coachRepository.getAll(),
-        competitionRepository.getAll(),
-        seasonRepository.getAll()
-      ]);
+    const passagens = qPassagens;
+    const titles = qTitles;
+    const aiTitlesRaw = qAiTitles;
+    const coaches = qCoaches;
+    const comps = qComps;
+    const seasonsData = qSeasons;
 
-      setCompetitions(comps);
-      setSeasons(seasonsData);
+    setCompetitions(comps);
+    setSeasons(seasonsData);
 
       // Filtra passagens por este clube
-      const teamPassagens = passagens.filter(p => p.teamId === teamId);
+      const teamPassagens = passagens.filter(p => p.teamId === id);
       // Filtra títulos ganhos por este clube
-      const teamTitles = titles.filter(t => t.teamId === teamId);
+      const teamTitles = titles.filter(t => t.teamId === id);
 
       // Prepara lista de todos os títulos do clube (Técnicos + IA)
       const titlesList: { title: CoachTitle | TeamTitle; competition: Competition; coach?: Coach; season: Season }[] = [];
@@ -135,41 +133,34 @@ export function NationalTeamDetails() {
 
       setSeasonsData(Array.from(seasonsMap.values()).sort((a, b) => b.season.anoInicio - a.season.anoInicio));
 
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar os dados da seleção');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  }, [isLoading, qTeam, qPassagens, qTitles, qAiTitles, qCoaches, qComps, qSeasons]);
 
-  const handleSaveTeamTitle = async (data: Omit<TeamTitle, 'id'>) => {
-    try {
-      if (editingTeamTitle) {
-        await teamTitleRepository.update(editingTeamTitle.id, data);
-        toast.success('Título da IA atualizado!');
-      } else {
-        await teamTitleRepository.create(data);
-        toast.success('Título da IA adicionado!');
-      }
+  const saveTitleMutation = useMutation({
+    mutationFn: async (data: Omit<TeamTitle, 'id'>) => {
+      if (editingTeamTitle) return teamTitleRepository.update(editingTeamTitle.id, data);
+      return teamTitleRepository.create(data);
+    },
+    onSuccess: () => {
+      toast.success(editingTeamTitle ? 'Título da IA atualizado!' : 'Título da IA adicionado!');
       setIsTeamTitleModalOpen(false);
-      if (id) loadData(id);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao salvar título da IA');
-    }
-  };
+      queryClient.invalidateQueries({ queryKey: ['team-ai-titles', id] });
+    },
+    onError: () => toast.error('Erro ao salvar título da IA')
+  });
 
-  const handleDeleteTeamTitle = async (titleId: string) => {
+  const deleteTitleMutation = useMutation({
+    mutationFn: (titleId: string) => teamTitleRepository.delete(titleId),
+    onSuccess: () => {
+      toast.success('Título excluído!');
+      queryClient.invalidateQueries({ queryKey: ['team-ai-titles', id] });
+    },
+    onError: () => toast.error('Erro ao excluir título')
+  });
+
+  const handleSaveTeamTitle = (data: Omit<TeamTitle, 'id'>) => saveTitleMutation.mutate(data);
+  const handleDeleteTeamTitle = (titleId: string) => {
     if (window.confirm('Tem certeza que deseja excluir este título da IA?')) {
-      try {
-        await teamTitleRepository.delete(titleId);
-        toast.success('Título excluído!');
-        if (id) loadData(id);
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir título');
-      }
+      deleteTitleMutation.mutate(titleId);
     }
   };
 
@@ -558,6 +549,7 @@ export function NationalTeamDetails() {
           teamId={id || ''}
           competitions={competitions.filter(c => c.tipo === 'Seleções')}
           seasons={seasons}
+          isLoading={saveTitleMutation.isPending}
           onSubmit={handleSaveTeamTitle}
           onCancel={() => setIsTeamTitleModalOpen(false)}
         />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Trophy } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { 
@@ -34,138 +34,80 @@ export function SeasonDetails() {
   
   const [season, setSeason] = useState<Season | null>(null);
   const [summaries, setSummaries] = useState<CoachSeasonSummary[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+
+  const { data: qSeason, isLoading: loadingSeason } = useQuery({ queryKey: ['season', id], queryFn: () => seasonRepository.getById(id!), enabled: !!id });
+  const { data: qPassagens = [], isLoading: loadingPassagens } = useQuery({ queryKey: ['coach-teams'], queryFn: () => coachTeamRepository.getAll() });
+  const { data: qTitles = [], isLoading: loadingTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
+  const { data: qCoaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
+  const { data: qTeams = [], isLoading: loadingTeams } = useQuery({ queryKey: ['teams'], queryFn: () => teamRepository.getAll() });
+  const { data: qComps = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
+  const { data: qWeights = [], isLoading: loadingWeights } = useQuery({ queryKey: ['competition-weights'], queryFn: () => competitionWeightRepository.getAll() });
+
+  const isLoading = loadingSeason || loadingPassagens || loadingTitles || loadingCoaches || loadingTeams || loadingComps || loadingWeights;
 
   useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
+    if (isLoading || !qSeason) return;
+    
+    setSeason(qSeason);
+    
+    const year = qSeason.anoInicio;
+    const seasonTitles = qTitles.filter((t: any) => t.seasonId === id);
+    const passagensAtivas = qPassagens.filter((p: any) => 
+      p.estatisticasPorAno?.some((s: any) => s.ano === year)
+    );
 
-  const loadData = async (seasonId: string) => {
-    setIsLoading(true);
-    try {
-      const s = await seasonRepository.getById(seasonId);
-      if (!s) {
-        toast.error('Temporada não encontrada');
-        setIsLoading(false);
-        return;
-      }
-      setSeason(s);
+    const summariesMap = new Map<string, CoachSeasonSummary>();
 
-      const [allPassagens, allTitles, allCoaches, allTeams, allComps, allWeights] = await Promise.all([
-        coachTeamRepository.getAll(),
-        coachTitleRepository.getAll(),
-        coachRepository.getAll(),
-        teamRepository.getAll(),
-        competitionRepository.getAll(),
-        competitionWeightRepository.getAll()
-      ]);
+    for (const p of passagensAtivas) {
+      const coach = qCoaches.find((c: any) => c.id === p.coachId);
+      const team = qTeams.find((t: any) => t.id === p.teamId);
+      const stats = p.estatisticasPorAno?.find((s: any) => s.ano === year);
 
-      const year = s.anoInicio;
+      if (!coach || !team || !stats) continue;
 
-      // 1. Processar quem tem estatísticas no ano
-      const passagensDoAno = allPassagens.filter(p => 
-        p.estatisticasPorAno?.some(stat => stat.ano === year)
-      );
-
-      const summaryMap = new Map<string, CoachSeasonSummary>();
-
-      for (const p of passagensDoAno) {
-        const coach = allCoaches.find(c => c.id === p.coachId);
-        const team = allTeams.find(t => t.id === p.teamId);
-        const stats = p.estatisticasPorAno?.find(stat => stat.ano === year);
-
-        if (coach && team && stats) {
-          if (!summaryMap.has(coach.id)) {
-            summaryMap.set(coach.id, {
-              coach,
-              teams: [team],
-              stats: { jogos: 0, vitorias: 0, empates: 0, derrotas: 0 },
-              titles: [],
-              competitions: [],
-              pontos: 0
-            });
-          }
-          const existing = summaryMap.get(coach.id)!;
-          if (!existing.teams.find(t => t.id === team.id)) {
-            existing.teams.push(team);
-          }
-          existing.stats.jogos += stats.jogos || 0;
-          existing.stats.vitorias += stats.vitorias || 0;
-          existing.stats.empates += stats.empates || 0;
-          existing.stats.derrotas += stats.derrotas || 0;
-        }
-      }
-
-      // 2. Processar quem tem títulos na temporada
-      const titulosDaTemporada = allTitles.filter(t => t.seasonId === seasonId);
-      
-      for (const titulo of titulosDaTemporada) {
-        const coach = allCoaches.find(c => c.id === titulo.coachId);
-        const team = allTeams.find(t => t.id === titulo.teamId);
-        const comp = allComps.find(c => c.id === titulo.competitionId);
-        
-        if (coach && team && comp) {
-          if (!summaryMap.has(coach.id)) {
-            summaryMap.set(coach.id, {
-              coach,
-              teams: [team],
-              stats: { jogos: 0, vitorias: 0, empates: 0, derrotas: 0 },
-              titles: [],
-              competitions: [],
-              pontos: 0
-            });
-          }
-          
-          const existing = summaryMap.get(coach.id)!;
-          if (!existing.teams.find(t => t.id === team.id)) {
-            existing.teams.push(team);
-          }
-          
-          existing.titles.push(titulo);
-          existing.competitions.push(comp);
-          
-          // Pontos por títulos
-          const weight = allWeights.find(w => w.competitionId === comp.id);
-          if (weight) {
-            existing.pontos += weight.pontosTitulo || 0;
-          }
-        }
-      }
-
-      const summaryList = Array.from(summaryMap.values());
-
-      // Ordenar clubes antes de seleções
-      summaryList.forEach(summary => {
-        summary.teams.sort((a, b) => {
-          const tipoA = a.tipo || 'Clube';
-          const tipoB = b.tipo || 'Clube';
-          if (tipoA === 'Clube' && tipoB === 'Selecao') return -1;
-          if (tipoA === 'Selecao' && tipoB === 'Clube') return 1;
-          return a.nome.localeCompare(b.nome);
+      if (!summariesMap.has(coach.id)) {
+        summariesMap.set(coach.id, {
+          coach,
+          teams: [team],
+          stats: { ...stats },
+          titles: [],
+          competitions: [],
+          pontos: 0
         });
-      });
-
-      // Ordenar por pontos, depois aproveitamento, depois vitórias, depois jogos
-      const getAprov = (v: number, e: number, j: number) => j > 0 ? ((v * 3 + e) / (j * 3)) * 100 : 0;
-      summaryList.sort((a, b) => {
-        if (b.pontos !== a.pontos) {
-          return b.pontos - a.pontos;
-        }
-        const aprovA = getAprov(a.stats.vitorias, a.stats.empates, a.stats.jogos);
-        const aprovB = getAprov(b.stats.vitorias, b.stats.empates, b.stats.jogos);
-        return aprovB - aprovA || b.stats.vitorias - a.stats.vitorias || b.stats.jogos - a.stats.jogos;
-      });
-
-      setSummaries(summaryList);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar os dados da temporada');
-    } finally {
-      setIsLoading(false);
+      } else {
+        const sum = summariesMap.get(coach.id)!;
+        if (!sum.teams.find((t: any) => t.id === team.id)) sum.teams.push(team);
+        sum.stats.jogos += stats.jogos;
+        sum.stats.vitorias += stats.vitorias;
+        sum.stats.empates += stats.empates;
+        sum.stats.derrotas += stats.derrotas;
+      }
     }
-  };
+
+    for (const title of seasonTitles) {
+      if (!summariesMap.has(title.coachId)) continue;
+      const sum = summariesMap.get(title.coachId)!;
+      sum.titles.push(title);
+      const comp = qComps.find((c: any) => c.id === title.competitionId);
+      if (comp) sum.competitions.push(comp);
+    }
+
+    for (const sum of summariesMap.values()) {
+      let pts = (sum.stats.vitorias * 3) + sum.stats.empates;
+      for (const t of sum.titles) {
+        const comp = qComps.find((c: any) => c.id === t.competitionId);
+        if (comp) {
+          const w = qWeights.find((x: any) => x.competitionId === comp.id);
+          if (w) pts += w.pontosTitulo;
+        }
+      }
+      sum.pontos = pts;
+    }
+
+    setSummaries(Array.from(summariesMap.values()).sort((a, b) => b.pontos - a.pontos));
+
+  }, [isLoading, qSeason, qPassagens, qTitles, qCoaches, qTeams, qComps, qWeights, id]);
+
 
   if (isLoading) {
     return <div className="p-8 text-center">Carregando...</div>;

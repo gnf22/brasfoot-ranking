@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Trophy, Medal } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { 
@@ -9,66 +8,27 @@ import {
   coachRepository,
   coachTitleRepository
 } from '../repositories';
-import type { Competition, Coach, CoachTitle } from '../models';
 
 export function CompetitionRanking() {
   const { id } = useParams<{ id: string }>();
   
-  const [competition, setCompetition] = useState<Competition | null>(null);
-  const [ranking, setRanking] = useState<{ coach: Coach; titlesCount: number; titles: CoachTitle[] }[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: competition, isLoading: loadingComp } = useQuery({ queryKey: ['competition', id], queryFn: () => competitionRepository.getById(id!), enabled: !!id });
+  const { data: coaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
+  const { data: coachTitles = [], isLoading: loadingTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
 
-  useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
+  const isLoading = loadingComp || loadingCoaches || loadingTitles;
 
-  const loadData = async (compId: string) => {
-    setIsLoading(true);
-    try {
-      const [compData, allCoaches, allCoachTitles] = await Promise.all([
-        competitionRepository.getById(compId),
-        coachRepository.getAll(),
-        coachTitleRepository.getAll()
-      ]);
-
-      if (!compData) {
-        toast.error('Competição não encontrada');
-        setIsLoading(false);
-        return;
-      }
-      setCompetition(compData);
-
-      // Filtrar apenas títulos desta competição
-      const compTitles = allCoachTitles.filter(t => t.competitionId === compId);
-
-      // Calcular o ranking
-      const rankingData = allCoaches.map(coach => {
-        const coachTitlesInComp = compTitles.filter(t => t.coachId === coach.id);
-        return {
-          coach,
-          titlesCount: coachTitlesInComp.length,
-          titles: coachTitlesInComp
-        };
-      });
-
-      // Ordenar por número de títulos (decrescente) e depois por nome (crescente)
-      rankingData.sort((a, b) => {
-        if (b.titlesCount !== a.titlesCount) {
-          return b.titlesCount - a.titlesCount;
-        }
-        return a.coach.nome.localeCompare(b.coach.nome);
-      });
-
-      setRanking(rankingData);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar dados do ranking');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const ranking = coaches.map(coach => {
+    const coachTitlesInComp = coachTitles.filter(t => t.competitionId === id && t.coachId === coach.id);
+    return {
+      coach,
+      titlesCount: coachTitlesInComp.length,
+      titles: coachTitlesInComp
+    };
+  }).sort((a, b) => {
+    if (b.titlesCount !== a.titlesCount) return b.titlesCount - a.titlesCount;
+    return a.coach.nome.localeCompare(b.coach.nome);
+  });
 
   if (isLoading) {
     return <div className="p-8 text-center">Carregando...</div>;

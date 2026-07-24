@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -12,31 +13,18 @@ import type {  Competition  } from '../models';
 
 export function Competitions() {
   const { isAdmin } = useAuth();
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  const { data: competitions = [], isLoading } = useQuery({
+    queryKey: ['competitions'],
+    queryFn: () => competitionRepository.getAll()
+  });
+
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCompetition, setSelectedCompetition] = useState<Competition | undefined>(undefined);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    loadCompetitions();
-  }, []);
-
-  const loadCompetitions = async () => {
-    setIsLoading(true);
-    try {
-      const data = await competitionRepository.getAll();
-      setCompetitions(data);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar competições');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleOpenModal = (competition?: Competition) => {
     setSelectedCompetition(competition);
@@ -48,36 +36,46 @@ export function Competitions() {
     setSelectedCompetition(undefined);
   };
 
-  const handleSave = async (data: any) => {
-    setIsSaving(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => {
       if (selectedCompetition) {
         await competitionRepository.update(selectedCompetition.id, data);
-        toast.success('Competição atualizada com sucesso!');
+        return 'Competição atualizada com sucesso!';
       } else {
         await competitionRepository.create(data);
-        toast.success('Competição criada com sucesso!');
+        return 'Competição criada com sucesso!';
       }
+    },
+    onSuccess: (message) => {
+      toast.success(message);
+      queryClient.invalidateQueries({ queryKey: ['competitions'] });
       handleCloseModal();
-      loadCompetitions();
-    } catch (error) {
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao salvar competição');
-    } finally {
-      setIsSaving(false);
     }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => competitionRepository.delete(id),
+    onSuccess: () => {
+      toast.success('Competição excluída com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['competitions'] });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error('Erro ao excluir competição');
+    }
+  });
+
+  const handleSave = (data: any) => {
+    saveMutation.mutate(data);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (window.confirm('Tem certeza que deseja excluir esta competição?')) {
-      try {
-        await competitionRepository.delete(id);
-        toast.success('Competição excluída com sucesso!');
-        loadCompetitions();
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir competição');
-      }
+      deleteMutation.mutate(id);
     }
   };
 
@@ -271,7 +269,7 @@ export function Competitions() {
           initialData={selectedCompetition} 
           onSubmit={handleSave} 
           onCancel={handleCloseModal}
-          isLoading={isSaving}
+          isLoading={saveMutation.isPending}
         />
       </Modal>
     </PageContainer>

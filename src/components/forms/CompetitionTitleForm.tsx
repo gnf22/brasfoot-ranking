@@ -29,7 +29,7 @@ interface CompetitionTitleFormProps {
   teams: Team[];
   seasons: Season[];
   coaches: Coach[];
-  onSubmit: (data: CompetitionTitleFormData) => Promise<void>;
+  onSubmit: (data: CompetitionTitleFormData) => void | Promise<void>;
   onCancel: () => void;
   isLoading?: boolean;
 }

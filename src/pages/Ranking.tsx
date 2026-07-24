@@ -1,63 +1,43 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Trophy } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { rankingCoachRepository, coachRepository } from '../repositories';
 import { rankingService } from '../services/RankingService';
-import type { RankingCoach, Coach } from '../models';
+import type { Coach } from '../models';
 import { useAuth } from '../contexts/AuthContext';
 
 export function Ranking() {
   const { isAdmin } = useAuth();
-  const [ranking, setRanking] = useState<(RankingCoach & { coach?: Coach })[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRecalculating, setIsRecalculating] = useState(false);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    loadRanking();
-  }, []);
+  const { data: rankingData = [], isLoading: loadingRanking } = useQuery({ queryKey: ['ranking'], queryFn: () => rankingCoachRepository.getAll() });
+  const { data: coaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
 
-  const loadRanking = async () => {
-    setIsLoading(true);
-    try {
-      const rankingData = await rankingCoachRepository.getAll();
-      const coaches = await coachRepository.getAll();
+  const isLoading = loadingRanking || loadingCoaches;
 
-      // Merge coach info
-      const merged = rankingData.map(r => ({
-        ...r,
-        coach: coaches.find((c: Coach) => c.id === r.coachId)
-      }));
+  const ranking = rankingData.map((r: any) => ({
+    ...r,
+    coach: coaches.find((c: Coach) => c.id === r.coachId)
+  })).sort((a: any, b: any) => b.totalPontos - a.totalPontos);
 
-      // Sort just in case firestore didn't sort perfectly
-      merged.sort((a, b) => b.totalPontos - a.totalPontos);
-      
-      setRanking(merged);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar o ranking');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRecalculate = async () => {
-    if (!window.confirm('Recalcular o ranking pode levar alguns segundos. Deseja continuar?')) {
-      return;
-    }
-    
-    setIsRecalculating(true);
-    try {
-      await rankingService.recalculateAll();
+  const recalculateMutation = useMutation({
+    mutationFn: () => rankingService.recalculateAll(),
+    onSuccess: () => {
       toast.success('Ranking recalculado com sucesso!');
-      await loadRanking();
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ['ranking'] });
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao recalcular o ranking');
-    } finally {
-      setIsRecalculating(false);
+    }
+  });
+
+  const handleRecalculate = () => {
+    if (window.confirm('Recalcular o ranking pode levar alguns segundos. Deseja continuar?')) {
+      recalculateMutation.mutate();
     }
   };
 
@@ -70,11 +50,11 @@ export function Ranking() {
           isAdmin ? (
             <button 
               onClick={handleRecalculate}
-              disabled={isRecalculating || isLoading}
+              disabled={recalculateMutation.isPending || isLoading}
               className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium flex items-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
             >
-              <RefreshCw className={`w-4 h-4 ${isRecalculating ? 'animate-spin' : ''}`} />
-              {isRecalculating ? 'Recalculando...' : 'Recalcular Ranking'}
+              <RefreshCw size={18} className={`mr-2 ${recalculateMutation.isPending ? 'animate-spin' : ''}`} />
+              {recalculateMutation.isPending ? 'Recalculando...' : 'Recalcular Ranking'}
             </button>
           ) : null
         }

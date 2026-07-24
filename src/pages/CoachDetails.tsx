@@ -1,5 +1,6 @@
-import { useEffect, useState, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle, ListChecks } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,23 +19,25 @@ import {
   competitionRepository,
   seasonRepository
 } from '../repositories';
-import type { Coach, CoachTeam, CoachTitle, CoachRelegation, Team, Competition, Season } from '../models';
+import type { CoachTeam, CoachTitle, CoachRelegation, Competition } from '../models';
 
 export function CoachDetails() {
   const { id } = useParams<{ id: string }>();
   const { isAdmin } = useAuth();
   
-  const [coach, setCoach] = useState<Coach | null>(null);
-  const [passagens, setPassagens] = useState<CoachTeam[]>([]);
-  const [titulos, setTitulos] = useState<CoachTitle[]>([]);
-  const [rebaixamentos, setRebaixamentos] = useState<CoachRelegation[]>([]);
+  const queryClient = useQueryClient();
+
+  const { data: coach, isLoading: loadingCoach } = useQuery({ queryKey: ['coach', id], queryFn: () => coachRepository.getById(id!), enabled: !!id });
+  const { data: passagens = [], isLoading: loadingPassagens } = useQuery({ queryKey: ['coach-teams', id], queryFn: () => coachTeamRepository.getByCoachId(id!), enabled: !!id });
+  const { data: titulos = [], isLoading: loadingTitulos } = useQuery({ queryKey: ['coach-titles', id], queryFn: () => coachTitleRepository.getByCoachId(id!), enabled: !!id });
+  const { data: rebaixamentos = [], isLoading: loadingRelegs } = useQuery({ queryKey: ['coach-relegations', id], queryFn: () => coachRelegationRepository.getByCoachId(id!), enabled: !!id });
   
   // Reference data for dropdowns
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [seasons, setSeasons] = useState<Season[]>([]);
+  const { data: teams = [], isLoading: loadingTeams } = useQuery({ queryKey: ['teams'], queryFn: () => teamRepository.getAll() });
+  const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
+  const { data: seasons = [], isLoading: loadingSeasons } = useQuery({ queryKey: ['seasons'], queryFn: () => seasonRepository.getAll() });
 
-  const [isLoading, setIsLoading] = useState(true);
+  const isLoading = loadingCoach || loadingPassagens || loadingTitulos || loadingRelegs || loadingTeams || loadingComps || loadingSeasons;
 
   // Modal states
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
@@ -84,138 +87,92 @@ export function CoachDetails() {
     setHallModalData({ comp: item.comp, titles: item.list });
   };
 
-  useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
 
-  const loadData = async (coachId: string) => {
-    setIsLoading(true);
-    try {
-      const [
-        coachData, 
-        passagensData, 
-        titulosData, 
-        rebaixamentosData,
-        teamsData, 
-        compsData, 
-        seasonsData
-      ] = await Promise.all([
-        coachRepository.getById(coachId),
-        coachTeamRepository.getByCoachId(coachId),
-        coachTitleRepository.getByCoachId(coachId),
-        coachRelegationRepository.getByCoachId(coachId),
-        teamRepository.getAll(),
-        competitionRepository.getAll(),
-        seasonRepository.getAll()
-      ]);
-
-      setCoach(coachData);
-      setPassagens(passagensData);
-      setTitulos(titulosData);
-      setRebaixamentos(rebaixamentosData);
-      setTeams(teamsData);
-      setCompetitions(compsData);
-      setSeasons(seasonsData);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar dados do técnico');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // --- Handlers para Passagens (CoachTeam) ---
-  const handleSaveTeam = async (data: Omit<CoachTeam, 'id'>) => {
-    try {
-      if (editingTeam) {
-        await coachTeamRepository.update(editingTeam.id, data);
-        toast.success('Passagem atualizada!');
-      } else {
-        await coachTeamRepository.create(data);
-        toast.success('Passagem adicionada!');
-      }
+  const saveTeamMutation = useMutation({
+    mutationFn: async (data: Omit<CoachTeam, 'id'>) => {
+      if (editingTeam) return coachTeamRepository.update(editingTeam.id, data);
+      return coachTeamRepository.create(data);
+    },
+    onSuccess: () => {
+      toast.success(editingTeam ? 'Passagem atualizada!' : 'Passagem adicionada!');
       setIsTeamModalOpen(false);
-      if (id) loadData(id);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao salvar passagem');
-    }
-  };
+      queryClient.invalidateQueries({ queryKey: ['coach-teams', id] });
+    },
+    onError: () => toast.error('Erro ao salvar passagem')
+  });
 
+  const deleteTeamMutation = useMutation({
+    mutationFn: (teamId: string) => coachTeamRepository.delete(teamId),
+    onSuccess: () => {
+      toast.success('Passagem excluída!');
+      queryClient.invalidateQueries({ queryKey: ['coach-teams', id] });
+    },
+    onError: () => toast.error('Erro ao excluir passagem')
+  });
+
+  const handleSaveTeam = async (data: Omit<CoachTeam, 'id'>) => saveTeamMutation.mutate(data);
   const handleDeleteTeam = async (teamId: string) => {
     if (window.confirm('Tem certeza que deseja excluir esta passagem?')) {
-      try {
-        await coachTeamRepository.delete(teamId);
-        toast.success('Passagem excluída!');
-        if (id) loadData(id);
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir passagem');
-      }
+      deleteTeamMutation.mutate(teamId);
     }
   };
-
   // --- Handlers para Títulos (CoachTitle) ---
-  const handleSaveTitle = async (data: Omit<CoachTitle, 'id'>) => {
-    try {
-      if (editingTitle) {
-        await coachTitleRepository.update(editingTitle.id, data);
-        toast.success('Título atualizado!');
-      } else {
-        await coachTitleRepository.create(data);
-        toast.success('Título adicionado!');
-      }
+  const saveTitleMutation = useMutation({
+    mutationFn: async (data: Omit<CoachTitle, 'id'>) => {
+      if (editingTitle) return coachTitleRepository.update(editingTitle.id, data);
+      return coachTitleRepository.create(data);
+    },
+    onSuccess: () => {
+      toast.success(editingTitle ? 'Título atualizado!' : 'Título cadastrado!');
       setIsTitleModalOpen(false);
-      if (id) loadData(id);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao salvar título');
-    }
-  };
+      queryClient.invalidateQueries({ queryKey: ['coach-titles', id] });
+    },
+    onError: () => toast.error('Erro ao salvar título')
+  });
 
+  const deleteTitleMutation = useMutation({
+    mutationFn: (titleId: string) => coachTitleRepository.delete(titleId),
+    onSuccess: () => {
+      toast.success('Título excluído!');
+      queryClient.invalidateQueries({ queryKey: ['coach-titles', id] });
+    },
+    onError: () => toast.error('Erro ao excluir título')
+  });
+
+  const handleSaveTitle = async (data: Omit<CoachTitle, 'id'>) => saveTitleMutation.mutate(data);
   const handleDeleteTitle = async (titleId: string) => {
     if (window.confirm('Tem certeza que deseja excluir este título?')) {
-      try {
-        await coachTitleRepository.delete(titleId);
-        toast.success('Título excluído!');
-        if (id) loadData(id);
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir título');
-      }
+      deleteTitleMutation.mutate(titleId);
     }
-  };
-
-  // --- Handlers para Rebaixamentos (CoachRelegation) ---
-  const handleSaveRelegation = async (data: Omit<CoachRelegation, 'id'>) => {
-    try {
-      if (editingRelegation) {
-        await coachRelegationRepository.update(editingRelegation.id, data);
-        toast.success('Rebaixamento atualizado!');
-      } else {
-        await coachRelegationRepository.create(data);
-        toast.success('Rebaixamento adicionado!');
-      }
+  };   // --- Handlers para Rebaixamentos (CoachRelegation) ---
+  const saveRelegationMutation = useMutation({
+    mutationFn: async (data: Omit<CoachRelegation, 'id'>) => {
+      if (editingRelegation) return coachRelegationRepository.update(editingRelegation.id, data);
+      return coachRelegationRepository.create(data);
+    },
+    onSuccess: () => {
+      toast.success(editingRelegation ? 'Rebaixamento atualizado!' : 'Rebaixamento cadastrado!');
       setIsRelegationModalOpen(false);
-      if (id) loadData(id);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao salvar rebaixamento');
-    }
-  };
+      queryClient.invalidateQueries({ queryKey: ['coach-relegations', id] });
+    },
+    onError: () => toast.error('Erro ao salvar rebaixamento')
+  });
 
-  const handleDeleteRelegation = async (relegationId: string) => {
+  const deleteRelegationMutation = useMutation({
+    mutationFn: (relId: string) => coachRelegationRepository.delete(relId),
+    onSuccess: () => {
+      toast.success('Rebaixamento excluído!');
+      queryClient.invalidateQueries({ queryKey: ['coach-relegations', id] });
+    },
+    onError: () => toast.error('Erro ao excluir rebaixamento')
+  });
+
+  const handleSaveRelegation = async (data: Omit<CoachRelegation, 'id'>) => saveRelegationMutation.mutate(data);
+  const handleDeleteRelegation = async (relId: string) => {
     if (window.confirm('Tem certeza que deseja excluir este rebaixamento?')) {
-      try {
-        await coachRelegationRepository.delete(relegationId);
-        toast.success('Rebaixamento excluído!');
-        if (id) loadData(id);
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir rebaixamento');
-      }
+      deleteRelegationMutation.mutate(relId);
     }
   };
 

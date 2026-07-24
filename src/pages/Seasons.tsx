@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -12,30 +13,16 @@ import type {  Season  } from '../models';
 
 export function Seasons() {
   const { isAdmin } = useAuth();
-  const [seasons, setSeasons] = useState<Season[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  
+  const queryClient = useQueryClient();
+
+  const { data: seasons = [], isLoading } = useQuery({
+    queryKey: ['seasons'],
+    queryFn: () => seasonRepository.getAll()
+  });
+
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSeason, setSelectedSeason] = useState<Season | undefined>(undefined);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    loadSeasons();
-  }, []);
-
-  const loadSeasons = async () => {
-    setIsLoading(true);
-    try {
-      const data = await seasonRepository.getAll();
-      setSeasons(data);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar temporadas');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleOpenModal = (season?: Season) => {
     setSelectedSeason(season);
@@ -47,36 +34,46 @@ export function Seasons() {
     setSelectedSeason(undefined);
   };
 
-  const handleSave = async (data: any) => {
-    setIsSaving(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => {
       if (selectedSeason) {
         await seasonRepository.update(selectedSeason.id, data);
-        toast.success('Temporada atualizada com sucesso!');
+        return 'Temporada atualizada com sucesso!';
       } else {
         await seasonRepository.create(data);
-        toast.success('Temporada criada com sucesso!');
+        return 'Temporada criada com sucesso!';
       }
+    },
+    onSuccess: (message) => {
+      toast.success(message);
+      queryClient.invalidateQueries({ queryKey: ['seasons'] });
       handleCloseModal();
-      loadSeasons();
-    } catch (error) {
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao salvar temporada');
-    } finally {
-      setIsSaving(false);
     }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => seasonRepository.delete(id),
+    onSuccess: () => {
+      toast.success('Temporada excluída com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['seasons'] });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error('Erro ao excluir temporada');
+    }
+  });
+
+  const handleSave = (data: any) => {
+    saveMutation.mutate(data);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (window.confirm('Tem certeza que deseja excluir esta temporada?')) {
-      try {
-        await seasonRepository.delete(id);
-        toast.success('Temporada excluída com sucesso!');
-        loadSeasons();
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir temporada');
-      }
+      deleteMutation.mutate(id);
     }
   };
 
@@ -207,7 +204,7 @@ export function Seasons() {
           initialData={selectedSeason} 
           onSubmit={handleSave} 
           onCancel={handleCloseModal}
-          isLoading={isSaving}
+          isLoading={saveMutation.isPending}
         />
       </Modal>
     </PageContainer>

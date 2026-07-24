@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
@@ -12,31 +13,18 @@ import type { Team } from '../models';
 
 export function Teams() {
   const { isAdmin } = useAuth();
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  const { data: teams = [], isLoading } = useQuery({
+    queryKey: ['teams'],
+    queryFn: () => teamRepository.getAll()
+  });
+
   const [searchTerm, setSearchTerm] = useState('');
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedTeam, setSelectedTeam] = useState<Team | undefined>(undefined);
-  const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    loadTeams();
-  }, []);
-
-  const loadTeams = async () => {
-    setIsLoading(true);
-    try {
-      const data = await teamRepository.getAll();
-      setTeams(data);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar clubes');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const handleOpenModal = (team?: Team) => {
     setSelectedTeam(team);
@@ -48,36 +36,46 @@ export function Teams() {
     setSelectedTeam(undefined);
   };
 
-  const handleSave = async (data: any) => {
-    setIsSaving(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: async (data: any) => {
       if (selectedTeam) {
         await teamRepository.update(selectedTeam.id, data);
-        toast.success('Clube atualizado com sucesso!');
+        return 'Clube atualizado com sucesso!';
       } else {
         await teamRepository.create(data);
-        toast.success('Clube criado com sucesso!');
+        return 'Clube criado com sucesso!';
       }
+    },
+    onSuccess: (message) => {
+      toast.success(message);
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
       handleCloseModal();
-      loadTeams();
-    } catch (error) {
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao salvar clube');
-    } finally {
-      setIsSaving(false);
     }
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => teamRepository.delete(id),
+    onSuccess: () => {
+      toast.success('Clube excluído com sucesso!');
+      queryClient.invalidateQueries({ queryKey: ['teams'] });
+    },
+    onError: (error) => {
+      console.error(error);
+      toast.error('Erro ao excluir clube');
+    }
+  });
+
+  const handleSave = (data: any) => {
+    saveMutation.mutate(data);
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = (id: string) => {
     if (window.confirm('Tem certeza que deseja excluir este clube?')) {
-      try {
-        await teamRepository.delete(id);
-        toast.success('Clube excluído com sucesso!');
-        loadTeams();
-      } catch (error) {
-        console.error(error);
-        toast.error('Erro ao excluir clube');
-      }
+      deleteMutation.mutate(id);
     }
   };
 
@@ -279,7 +277,7 @@ export function Teams() {
           initialData={selectedTeam} 
           onSubmit={handleSave} 
           onCancel={handleCloseModal}
-          isLoading={isSaving}
+          isLoading={saveMutation.isPending}
         />
       </Modal>
     </PageContainer>

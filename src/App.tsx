@@ -6,7 +6,15 @@ import { Toaster } from 'react-hot-toast';
 import { router } from './routes';
 import { AuthProvider } from './contexts/AuthContext';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 function App() {
   return (

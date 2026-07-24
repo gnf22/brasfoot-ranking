@@ -1,46 +1,33 @@
 import { useEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { competitionRepository, competitionWeightRepository } from '../repositories';
-import type {  Competition, CompetitionWeight  } from '../models';
+import type { CompetitionWeight } from '../models';
 
 export function Settings() {
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const queryClient = useQueryClient();
+
   const [weights, setWeights] = useState<Record<string, Omit<CompetitionWeight, 'id'>>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+
+  const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
+  const { data: weightsData = [], isLoading: loadingWeights } = useQuery({ queryKey: ['competition-weights'], queryFn: () => competitionWeightRepository.getAll() });
+
+  const isLoading = loadingComps || loadingWeights;
 
   useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-      const [compsData, weightsData] = await Promise.all([
-        competitionRepository.getAll(),
-        competitionWeightRepository.getAll()
-      ]);
-      
-      setCompetitions(compsData);
-      
-      const weightsMap: Record<string, Omit<CompetitionWeight, 'id'>> = {};
-      weightsData.forEach(w => {
-        weightsMap[w.competitionId] = {
-          competitionId: w.competitionId,
-          pontosTitulo: w.pontosTitulo
-        };
-      });
-      setWeights(weightsMap);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar dados');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    if (isLoading) return;
+    const weightsMap: Record<string, Omit<CompetitionWeight, 'id'>> = {};
+    weightsData.forEach(w => {
+      weightsMap[w.competitionId] = {
+        competitionId: w.competitionId,
+        pontosTitulo: w.pontosTitulo
+      };
+    });
+    setWeights(weightsMap);
+  }, [isLoading, weightsData]);
 
   const handleWeightChange = (competitionId: string, field: keyof Omit<CompetitionWeight, 'id' | 'competitionId'>, value: string) => {
     setWeights(prev => ({
@@ -52,18 +39,23 @@ export function Settings() {
     }));
   };
 
-  const handleSave = async () => {
-    setIsSaving(true);
-    try {
+  const saveMutation = useMutation({
+    mutationFn: () => {
       const weightsToSave = Object.values(weights);
-      await competitionWeightRepository.saveAll(weightsToSave);
+      return competitionWeightRepository.saveAll(weightsToSave);
+    },
+    onSuccess: () => {
       toast.success('Configurações salvas com sucesso!');
-    } catch (error) {
+      queryClient.invalidateQueries({ queryKey: ['competition-weights'] });
+    },
+    onError: (error) => {
       console.error(error);
       toast.error('Erro ao salvar configurações');
-    } finally {
-      setIsSaving(false);
     }
+  });
+
+  const handleSave = () => {
+    saveMutation.mutate();
   };
 
   return (
@@ -74,11 +66,11 @@ export function Settings() {
         actions={
           <button 
             onClick={handleSave}
-            disabled={isSaving || isLoading}
+            disabled={saveMutation.isPending || isLoading}
             className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium flex items-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
           >
-            <Save className="w-4 h-4" />
-            {isSaving ? 'Salvando...' : 'Salvar Configurações'}
+            <Save size={18} className={saveMutation.isPending ? 'animate-pulse' : ''} />
+            {saveMutation.isPending ? 'Salvando...' : 'Salvar Configurações'}
           </button>
         }
       />

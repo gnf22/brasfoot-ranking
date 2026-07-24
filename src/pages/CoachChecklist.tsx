@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { 
@@ -9,45 +8,15 @@ import {
   coachTitleRepository,
   competitionRepository
 } from '../repositories';
-import type { Coach, CoachTitle, Competition } from '../models';
 
 export function CoachChecklist() {
   const { id } = useParams<{ id: string }>();
   
-  const [coach, setCoach] = useState<Coach | null>(null);
-  const [titulos, setTitulos] = useState<CoachTitle[]>([]);
-  const [competitions, setCompetitions] = useState<Competition[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
-
-  const loadData = async (coachId: string) => {
-    setIsLoading(true);
-    try {
-      const [
-        coachData, 
-        titulosData, 
-        compsData
-      ] = await Promise.all([
-        coachRepository.getById(coachId),
-        coachTitleRepository.getByCoachId(coachId),
-        competitionRepository.getAll()
-      ]);
-
-      setCoach(coachData);
-      setTitulos(titulosData);
-      setCompetitions(compsData);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar dados do checklist');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const { data: coach, isLoading: loadingCoach } = useQuery({ queryKey: ['coach', id], queryFn: () => coachRepository.getById(id!), enabled: !!id });
+  const { data: titulos = [], isLoading: loadingTitulos } = useQuery({ queryKey: ['coach-titles', id], queryFn: () => coachTitleRepository.getByCoachId(id!), enabled: !!id });
+  const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
+  
+  const isLoading = loadingCoach || loadingTitulos || loadingComps;
 
   if (isLoading) {
     return <div className="p-8 text-center">Carregando...</div>;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Trophy, Plus, ListOrdered } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -23,7 +24,6 @@ export function CompetitionDetails() {
   
   const [competition, setCompetition] = useState<Competition | null>(null);
   const [history, setHistory] = useState<{ title: CoachTitle | TeamTitle; coach?: Coach; team: Team; season: Season }[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   // States for the Modal Form
   const [teams, setTeams] = useState<Team[]>([]);
@@ -31,75 +31,54 @@ export function CompetitionDetails() {
   const [seasons, setSeasons] = useState<Season[]>([]);
   
   const [isTitleModalOpen, setIsTitleModalOpen] = useState(false);
-  const [isSavingTitle, setIsSavingTitle] = useState(false);
+
+  const queryClient = useQueryClient();
+
+  const { data: qComp, isLoading: loadingComp } = useQuery({ queryKey: ['competition', id], queryFn: () => competitionRepository.getById(id!), enabled: !!id });
+  const { data: qCoachTitles = [], isLoading: loadingCoachTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
+  const { data: qTeamTitles = [], isLoading: loadingTeamTitles } = useQuery({ queryKey: ['team-titles'], queryFn: () => teamTitleRepository.getAll() });
+  const { data: qCoaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
+  const { data: qTeams = [], isLoading: loadingTeams } = useQuery({ queryKey: ['teams'], queryFn: () => teamRepository.getAll() });
+  const { data: qSeasons = [], isLoading: loadingSeasons } = useQuery({ queryKey: ['seasons'], queryFn: () => seasonRepository.getAll() });
+
+  const isLoading = loadingComp || loadingCoachTitles || loadingTeamTitles || loadingCoaches || loadingTeams || loadingSeasons;
 
   useEffect(() => {
-    if (id) {
-      loadData(id);
-    }
-  }, [id]);
+    if (isLoading || !qComp) return;
 
-  const loadData = async (compId: string) => {
-    setIsLoading(true);
-    try {
-      const comp = await competitionRepository.getById(compId);
-      if (!comp) {
-        toast.error('Competição não encontrada');
-        setIsLoading(false);
-        return;
-      }
-      setCompetition(comp);
+    setCompetition(qComp);
+    setCoaches(qCoaches);
+    setTeams(qTeams);
+    setSeasons(qSeasons.sort((a, b) => b.anoInicio - a.anoInicio));
 
-      const [allCoachTitles, allTeamTitles, allCoaches, allTeams, allSeasons] = await Promise.all([
-        coachTitleRepository.getAll(),
-        teamTitleRepository.getAll(),
-        coachRepository.getAll(),
-        teamRepository.getAll(),
-        seasonRepository.getAll()
-      ]);
+    const compCoachTitles = qCoachTitles.filter((t: any) => t.competitionId === id);
+    const compTeamTitles = qTeamTitles.filter((t: any) => t.competitionId === id);
 
-      // Guardar para o form
-      setCoaches(allCoaches);
-      setTeams(allTeams);
+    const historyData: { title: CoachTitle | TeamTitle; coach?: Coach; team: Team; season: Season }[] = [];
+
+    compCoachTitles.forEach((t: any) => {
+      const coach = qCoaches.find((c: any) => c.id === t.coachId);
+      const team = qTeams.find((tm: any) => tm.id === t.teamId);
+      const season = qSeasons.find((s: any) => s.id === t.seasonId);
       
-      // Ordenar temporadas da mais nova para mais antiga para o select ficar melhor
-      setSeasons(allSeasons.sort((a, b) => b.anoInicio - a.anoInicio));
+      if (coach && team && season) {
+        historyData.push({ title: t, coach, team, season });
+      }
+    });
 
-      const compCoachTitles = allCoachTitles.filter(t => t.competitionId === compId);
-      const compTeamTitles = allTeamTitles.filter(t => t.competitionId === compId);
+    compTeamTitles.forEach((t: any) => {
+      const team = qTeams.find((tm: any) => tm.id === t.teamId);
+      const season = qSeasons.find((s: any) => s.id === t.seasonId);
+      
+      if (team && season) {
+        historyData.push({ title: t, team, season });
+      }
+    });
 
-      const historyData: { title: CoachTitle | TeamTitle; coach?: Coach; team: Team; season: Season }[] = [];
+    historyData.sort((a, b) => b.season.anoInicio - a.season.anoInicio);
+    setHistory(historyData);
+  }, [isLoading, qComp, qCoachTitles, qTeamTitles, qCoaches, qTeams, qSeasons, id]);
 
-      compCoachTitles.forEach(t => {
-        const coach = allCoaches.find(c => c.id === t.coachId);
-        const team = allTeams.find(tm => tm.id === t.teamId);
-        const season = allSeasons.find(s => s.id === t.seasonId);
-        
-        if (coach && team && season) {
-          historyData.push({ title: t, coach, team, season });
-        }
-      });
-
-      compTeamTitles.forEach(t => {
-        const team = allTeams.find(tm => tm.id === t.teamId);
-        const season = allSeasons.find(s => s.id === t.seasonId);
-        
-        if (team && season) {
-          historyData.push({ title: t, team, season });
-        }
-      });
-
-      // Ordenar por ano descrecente
-      historyData.sort((a, b) => b.season.anoInicio - a.season.anoInicio);
-
-      setHistory(historyData);
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao carregar dados da competição');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   if (isLoading) {
     return <div className="p-8 text-center">Carregando...</div>;
@@ -109,17 +88,12 @@ export function CompetitionDetails() {
     return <div className="p-8 text-center">Competição não encontrada.</div>;
   }
 
-  const handleSaveTitle = async (data: CompetitionTitleFormData) => {
-    if (!id) return;
-    setIsSavingTitle(true);
-    try {
+  const saveTitleMutation = useMutation({
+    mutationFn: async (data: CompetitionTitleFormData) => {
+      if (!id) throw new Error('No id');
       if (data.wonBy === 'coach') {
-        if (!data.coachId) {
-          toast.error("Técnico não selecionado");
-          setIsSavingTitle(false);
-          return;
-        }
-        await coachTitleRepository.create({
+        if (!data.coachId) throw new Error('Técnico não selecionado');
+        return coachTitleRepository.create({
           coachId: data.coachId,
           teamId: data.teamId,
           competitionId: id,
@@ -127,22 +101,31 @@ export function CompetitionDetails() {
           observacoes: data.observacoes || ''
         });
       } else {
-        await teamTitleRepository.create({
+        return teamTitleRepository.create({
           teamId: data.teamId,
           competitionId: id,
           seasonId: data.seasonId,
           observacoes: data.observacoes || ''
         });
       }
+    },
+    onSuccess: () => {
       toast.success('Título salvo com sucesso!');
       setIsTitleModalOpen(false);
-      loadData(id); // Recarrega os dados para mostrar na tabela
-    } catch (error) {
-      console.error(error);
-      toast.error('Erro ao salvar título');
-    } finally {
-      setIsSavingTitle(false);
+      queryClient.invalidateQueries({ queryKey: ['coach-titles'] });
+      queryClient.invalidateQueries({ queryKey: ['team-titles'] });
+    },
+    onError: (error: any) => {
+      if (error.message === 'Técnico não selecionado') {
+        toast.error('Técnico não selecionado');
+      } else {
+        toast.error('Erro ao salvar título');
+      }
     }
+  });
+
+  const handleSaveTitle = (data: CompetitionTitleFormData) => {
+    saveTitleMutation.mutate(data);
   };
 
   // Resumo estatístico
@@ -394,7 +377,7 @@ export function CompetitionDetails() {
 
       <Modal 
         isOpen={isTitleModalOpen} 
-        onClose={() => !isSavingTitle && setIsTitleModalOpen(false)}
+        onClose={() => !saveTitleMutation.isPending && setIsTitleModalOpen(false)}
         title="Cadastrar Novo Título"
       >
         <CompetitionTitleForm 
@@ -404,7 +387,7 @@ export function CompetitionDetails() {
           coaches={coaches}
           onSubmit={handleSaveTitle}
           onCancel={() => setIsTitleModalOpen(false)}
-          isLoading={isSavingTitle}
+          isLoading={saveTitleMutation.isPending}
         />
       </Modal>
 
