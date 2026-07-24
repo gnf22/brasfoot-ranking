@@ -3,7 +3,6 @@ import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Input } from '../common/Input';
-import { Select } from '../common/Select';
 import ReactSelect from 'react-select';
 import type { CoachTitle, Team, Competition, Season, CoachTeam } from '../../models';
 
@@ -91,15 +90,60 @@ export function CoachTitleForm({ initialData, coachId, teams, competitions, seas
     });
   };
 
+  const reactSelectStyles = {
+    control: (base: any) => ({
+      ...base,
+      minHeight: '40px',
+      borderRadius: '0.375rem',
+      backgroundColor: 'hsl(var(--background))',
+      borderColor: 'hsl(var(--input))',
+      '&:hover': { borderColor: 'hsl(var(--ring))' }
+    }),
+    menu: (base: any) => ({
+      ...base,
+      backgroundColor: 'hsl(var(--popover))',
+      border: '1px solid hsl(var(--border))',
+      zIndex: 9999
+    }),
+    option: (base: any, state: any) => ({
+      ...base,
+      backgroundColor: state.isFocused ? 'hsl(var(--accent))' : 'transparent',
+      color: state.isFocused ? 'hsl(var(--accent-foreground))' : 'hsl(var(--popover-foreground))',
+      cursor: 'pointer',
+      '&:active': {
+        backgroundColor: 'hsl(var(--primary))',
+        color: 'hsl(var(--primary-foreground))'
+      }
+    }),
+    singleValue: (base: any) => ({ ...base, color: 'hsl(var(--foreground))' }),
+    input: (base: any) => ({ ...base, color: 'hsl(var(--foreground))' }),
+    menuPortal: (base: any) => ({ ...base, zIndex: 9999 })
+  };
+
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4">
       <div className="grid grid-cols-1 gap-4">
-        <Select
-          label="Temporada"
-          options={seasons.map(s => ({ value: s.id, label: s.descricao }))}
-          {...register('seasonId')}
-          error={errors.seasonId?.message}
-        />
+        <div className="flex flex-col gap-1.5">
+          <label className="text-sm font-medium">Temporada</label>
+          <Controller
+            name="seasonId"
+            control={control}
+            render={({ field }) => (
+              <ReactSelect
+                {...field}
+                options={seasons.map(s => ({ value: s.id, label: s.descricao }))}
+                value={seasons.map(s => ({ value: s.id, label: s.descricao })).find(o => o.value === field.value)}
+                onChange={(val) => field.onChange(val?.value)}
+                placeholder="Selecione ou busque..."
+                noOptionsMessage={() => "Nenhuma temporada encontrada"}
+                className="text-sm"
+                styles={reactSelectStyles}
+                menuPortalTarget={document.body}
+              />
+            )}
+          />
+          {errors.seasonId && <span className="text-xs text-destructive">{errors.seasonId.message}</span>}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

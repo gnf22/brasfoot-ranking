@@ -31,12 +31,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
           id={props.id || props.name}
           {...props}
         >
-          <option value="" disabled hidden>Selecione uma opção</option>
+          <option value="" disabled hidden className="bg-background text-foreground">Selecione uma opção</option>
           {(() => {
             const hasGroups = options.some(o => o.group);
             if (!hasGroups) {
               return options.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                <option key={opt.value} value={opt.value} className="bg-background text-foreground">{opt.label}</option>
               ));
             }
             const groups = options.reduce((acc, opt) => {
@@ -47,9 +47,9 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             }, {} as Record<string, typeof options>);
             
             return Object.entries(groups).map(([groupName, opts]) => (
-              <optgroup key={groupName} label={groupName}>
+              <optgroup key={groupName} label={groupName} className="bg-background text-foreground font-semibold">
                 {opts.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  <option key={opt.value} value={opt.value} className="bg-background text-foreground font-normal">{opt.label}</option>
                 ))}
               </optgroup>
             ));
