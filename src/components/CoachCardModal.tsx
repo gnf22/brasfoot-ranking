@@ -287,7 +287,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           </div>
           
           <div className="text-center mt-2 z-10 w-full px-2">
-            <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider text-center leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
+            <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider text-center leading-tight">
               {coach.nome}
             </h2>
             <div className="text-yellow-400 font-bold text-[10px] sm:text-xs tracking-widest uppercase mb-2">
