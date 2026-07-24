@@ -23,9 +23,12 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   
   const totalTitulos = hallItems.reduce((acc, item) => acc + item.list.length, 0);
 
-  // Filter unique teams by chronological order
+  // Extract teams from passagens (sorted chronologically) and titles (as fallback)
   const sortedPassagens = [...passagens].sort((a, b) => a.anoInicio - b.anoInicio);
-  const uniqueTeamIds = Array.from(new Set(sortedPassagens.map(p => p.teamId)));
+  const passagensTeamIds = sortedPassagens.map(p => p.teamId);
+  const titlesTeamIds = hallItems.flatMap(item => item.list.map(t => t.teamId));
+  
+  const uniqueTeamIds = Array.from(new Set([...passagensTeamIds, ...titlesTeamIds]));
   const coachTeams = uniqueTeamIds.map(id => teams.find(t => t.id === id)).filter(Boolean) as Team[];
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
@@ -78,7 +81,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="relative w-80 h-auto min-h-[450px] pb-10 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl p-6 border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="relative w-80 h-auto min-h-[450px] pt-6 px-6 pb-14 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
