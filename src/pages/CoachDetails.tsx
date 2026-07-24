@@ -1042,6 +1042,7 @@ export function CoachDetails() {
         coach={coach}
         passagens={passagens}
         hallItems={hallItems as any}
+        teams={teams}
       />
     </PageContainer>
   );
