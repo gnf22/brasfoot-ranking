@@ -38,44 +38,50 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     if (!cardRef.current) return null;
     
     const imgs = cardRef.current.querySelectorAll('img');
-    const originalSrcs = new Map<HTMLImageElement, string>();
+    const imageMap = new Map<string, string>(); // original src -> blobUrl
     const blobUrls: string[] = [];
 
-    for (let i = 0; i < imgs.length; i++) {
-      const img = imgs[i];
-      if (img.src.startsWith('http') && !img.src.startsWith(window.location.origin) && !img.src.startsWith('blob:')) {
-        originalSrcs.set(img, img.src);
+    // Fetch images in parallel with timeout
+    await Promise.all(Array.from(imgs).map(async (img) => {
+      const src = img.src;
+      if (src.startsWith('http') && !src.startsWith(window.location.origin) && !src.startsWith('blob:')) {
         try {
-          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
-          const response = await fetch(proxyUrl);
+          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 seconds timeout
+          
+          const response = await fetch(proxyUrl, { signal: controller.signal });
+          clearTimeout(timeoutId);
+          
           if (!response.ok) throw new Error('Proxy failed');
           const blob = await response.blob();
           const blobUrl = URL.createObjectURL(blob);
           blobUrls.push(blobUrl);
-          
-          await new Promise((resolve) => {
-            img.onload = resolve;
-            img.onerror = resolve;
-            img.src = blobUrl;
-          });
+          imageMap.set(src, blobUrl);
         } catch (err) {
-          console.warn('Failed to load image via proxy', img.src);
+          console.warn('Failed to pre-fetch image via proxy:', src);
         }
       }
-    }
+    }));
 
     try {
       const canvas = await html2canvas(cardRef.current, { 
         backgroundColor: null, 
         scale: 3, 
         useCORS: true, 
-        allowTaint: false
+        allowTaint: false,
+        onclone: (_doc, el) => {
+          const clonedImgs = el.querySelectorAll('img');
+          clonedImgs.forEach(img => {
+            if (imageMap.has(img.src)) {
+              img.src = imageMap.get(img.src)!;
+            }
+          });
+        }
       });
       return canvas;
     } finally {
-      originalSrcs.forEach((src, img) => {
-        img.src = src;
-      });
+      // Cleanup created blobs
       blobUrls.forEach(url => URL.revokeObjectURL(url));
     }
   };
