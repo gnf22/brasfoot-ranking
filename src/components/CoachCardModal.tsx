@@ -34,17 +34,25 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
-  const getProxiedUrl = (url?: string) => {
-    if (!url) return '';
-    if (url.startsWith('http://localhost') || url.startsWith('/')) return url;
-    return `https://corsproxy.io/?${encodeURIComponent(url)}`;
-  };
-
   const handleDownload = async () => {
     if (!cardRef.current) return;
     const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true, allowTaint: false });
+      const canvas = await html2canvas(cardRef.current, { 
+        backgroundColor: null, 
+        scale: 3, 
+        useCORS: true, 
+        allowTaint: false,
+        onclone: (_doc, el) => {
+          const imgs = el.querySelectorAll('img');
+          imgs.forEach(img => {
+            if (img.src && img.src.startsWith('http') && !img.src.startsWith(window.location.origin)) {
+              img.crossOrigin = 'anonymous';
+              img.src = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
+            }
+          });
+        }
+      });
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
@@ -53,7 +61,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
       toast.success('Imagem baixada!', { id: toastId });
     } catch (e) {
       console.error(e);
-      toast.error('Erro ao gerar imagem.', { id: toastId });
+      toast.error('Erro ao gerar imagem. Tente usar imagens de sites como Imgur.', { id: toastId });
     }
   };
 
@@ -61,7 +69,21 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     if (!cardRef.current) return;
     const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true, allowTaint: false });
+      const canvas = await html2canvas(cardRef.current, { 
+        backgroundColor: null, 
+        scale: 3, 
+        useCORS: true, 
+        allowTaint: false,
+        onclone: (_doc, el) => {
+          const imgs = el.querySelectorAll('img');
+          imgs.forEach(img => {
+            if (img.src && img.src.startsWith('http') && !img.src.startsWith(window.location.origin)) {
+              img.crossOrigin = 'anonymous';
+              img.src = `https://api.allorigins.win/raw?url=${encodeURIComponent(img.src)}`;
+            }
+          });
+        }
+      });
       
       canvas.toBlob(async (blob) => {
         if (!blob) {
@@ -143,7 +165,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
               {hallItems.length > 0 ? hallItems.map((item, idx) => (
                 <div key={idx} className="flex flex-col items-center">
                   {item.comp?.logoTrofeu ? (
-                    <img crossOrigin="anonymous" src={getProxiedUrl(item.comp.logoTrofeu)} alt="Troféu" className="w-8 h-8 object-contain drop-shadow-md" />
+                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-8 h-8 object-contain drop-shadow-md" />
                   ) : (
                     <Trophy className="w-8 h-8 text-yellow-500 drop-shadow-md" />
                   )}
@@ -167,7 +189,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-2">
                   {clubes.map(clube => (
                     clube.escudo ? (
-                       <img crossOrigin="anonymous" key={clube.id} src={getProxiedUrl(clube.escudo)} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
+                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
                     ) : (
                       <div key={clube.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
                         {clube.nome.substring(0, 2).toUpperCase()}
@@ -184,7 +206,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-2">
                   {selecoes.map(selecao => (
                     selecao.escudo ? (
-                       <img crossOrigin="anonymous" key={selecao.id} src={getProxiedUrl(selecao.escudo)} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
+                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
                     ) : (
                       <div key={selecao.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
                         {selecao.nome.substring(0, 2).toUpperCase()}
