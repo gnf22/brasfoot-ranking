@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import html2canvas from 'html2canvas';
 import { Download, Share2, Trophy } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import { Modal } from './common/Modal';
 import type { Coach, CoachTeam, Competition, CoachTitle, Team } from '../models';
 
@@ -33,45 +34,61 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
+  const getProxiedUrl = (url?: string) => {
+    if (!url) return '';
+    if (url.startsWith('http://localhost') || url.startsWith('/')) return url;
+    return `https://corsproxy.io/?${encodeURIComponent(url)}`;
+  };
+
   const handleDownload = async () => {
     if (!cardRef.current) return;
+    const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true });
+      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true, allowTaint: false });
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
       a.download = `card-${coach.nome.replace(/\s+/g, '-').toLowerCase()}.png`;
       a.click();
+      toast.success('Imagem baixada!', { id: toastId });
     } catch (e) {
       console.error(e);
+      toast.error('Erro ao gerar imagem.', { id: toastId });
     }
   };
 
   const handleShareWhatsApp = async () => {
     if (!cardRef.current) return;
+    const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true });
+      const canvas = await html2canvas(cardRef.current, { backgroundColor: null, scale: 3, useCORS: true, allowTaint: false });
       
       canvas.toBlob(async (blob) => {
-        if (!blob) return;
+        if (!blob) {
+          toast.error('Erro ao gerar arquivo.', { id: toastId });
+          return;
+        }
         
         const file = new File([blob], 'card.png', { type: 'image/png' });
         
         // try navigator.share with files
         if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+          toast.dismiss(toastId);
           await navigator.share({
             title: 'Card do Treinador',
             text: `Estatísticas incríveis de ${coach.nome}!`,
             files: [file]
           });
         } else {
+          toast.dismiss(toastId);
           // Fallback se n suportar arquivo ou web share API
           const text = encodeURIComponent(`Olha as estatísticas de ${coach.nome}!\nTítulos: ${totalTitulos}\nVitórias: ${totalVitorias}`);
           window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
         }
-      });
+      }, 'image/png');
     } catch (e) {
       console.error(e);
+      toast.error('Erro ao compartilhar.', { id: toastId });
     }
   };
 
@@ -126,7 +143,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
               {hallItems.length > 0 ? hallItems.map((item, idx) => (
                 <div key={idx} className="flex flex-col items-center">
                   {item.comp?.logoTrofeu ? (
-                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-8 h-8 object-contain drop-shadow-md" />
+                    <img crossOrigin="anonymous" src={getProxiedUrl(item.comp.logoTrofeu)} alt="Troféu" className="w-8 h-8 object-contain drop-shadow-md" />
                   ) : (
                     <Trophy className="w-8 h-8 text-yellow-500 drop-shadow-md" />
                   )}
@@ -150,7 +167,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-2">
                   {clubes.map(clube => (
                     clube.escudo ? (
-                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
+                       <img crossOrigin="anonymous" key={clube.id} src={getProxiedUrl(clube.escudo)} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
                     ) : (
                       <div key={clube.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
                         {clube.nome.substring(0, 2).toUpperCase()}
@@ -167,7 +184,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-2">
                   {selecoes.map(selecao => (
                     selecao.escudo ? (
-                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
+                       <img crossOrigin="anonymous" key={selecao.id} src={getProxiedUrl(selecao.escudo)} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
                     ) : (
                       <div key={selecao.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
                         {selecao.nome.substring(0, 2).toUpperCase()}
