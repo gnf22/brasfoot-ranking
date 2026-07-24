@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Save, Download } from 'lucide-react';
+import { Save, Download, Upload } from 'lucide-react';
+import { db } from '../firebase/config';
+import { writeBatch, doc } from 'firebase/firestore';
 import { toast } from 'react-hot-toast';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
@@ -22,6 +24,7 @@ export function Settings() {
 
   const [weights, setWeights] = useState<Record<string, Omit<CompetitionWeight, 'id'>>>({});
   const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
 
   const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
   const { data: weightsData = [], isLoading: loadingWeights } = useQuery({ queryKey: ['competition-weights'], queryFn: () => competitionWeightRepository.getAll() });
@@ -131,6 +134,73 @@ export function Settings() {
     }
   };
 
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!window.confirm('ATENÇÃO: Importar um backup irá SOBRESCREVER e RECRIAR os dados. Recomenda-se exportar o atual antes de prosseguir. Tem certeza?')) {
+      e.target.value = '';
+      return;
+    }
+
+    try {
+      setIsImporting(true);
+      toast.loading('Importando dados, aguarde... (Isso pode demorar)', { id: 'import' });
+
+      const text = await file.text();
+      const backupData = JSON.parse(text);
+
+      if (!backupData.data || !backupData.version) {
+        throw new Error('Formato de arquivo inválido.');
+      }
+
+      const collectionsMap: Record<string, any[]> = {
+        'coaches': backupData.data.coaches || [],
+        'teams': backupData.data.teams || [],
+        'competitions': backupData.data.competitions || [],
+        'seasons': backupData.data.seasons || [],
+        'competition_weights': backupData.data.competitionWeights || [],
+        'coach_teams': backupData.data.coachTeams || [],
+        'coach_titles': backupData.data.coachTitles || [],
+        'team_titles': backupData.data.teamTitles || [],
+        'coach_relegations': backupData.data.coachRelegations || []
+      };
+
+      let batch = writeBatch(db);
+      let count = 0;
+
+      for (const [collectionName, items] of Object.entries(collectionsMap)) {
+        for (const item of items) {
+          if (!item.id) continue;
+          
+          const { id, ...data } = item;
+          const docRef = doc(db, collectionName, id);
+          batch.set(docRef, data);
+          count++;
+
+          if (count === 450) {
+            await batch.commit();
+            batch = writeBatch(db);
+            count = 0;
+          }
+        }
+      }
+
+      if (count > 0) {
+        await batch.commit();
+      }
+
+      toast.success('Backup importado com sucesso!', { id: 'import' });
+      queryClient.invalidateQueries();
+    } catch (error) {
+      console.error('Erro ao importar backup:', error);
+      toast.error('Erro ao importar. O arquivo pode ser inválido.', { id: 'import' });
+    } finally {
+      setIsImporting(false);
+      e.target.value = '';
+    }
+  };
+
   return (
     <PageContainer>
       <PageHeader 
@@ -226,16 +296,32 @@ export function Settings() {
             </p>
           </div>
           <div className="p-6">
-            <button
-              onClick={handleExportBackup}
-              disabled={isExporting}
-              className="bg-muted text-foreground px-4 py-2 rounded-md font-medium flex items-center gap-2 hover:bg-muted/80 border transition-colors disabled:opacity-50"
-            >
-              <Download size={18} className={isExporting ? 'animate-bounce' : ''} />
-              {isExporting ? 'Gerando...' : 'Exportar Backup Completo (JSON)'}
-            </button>
-            <p className="text-xs text-muted-foreground mt-2">
-              Esta ação irá baixar todos os registros do Firestore em um único arquivo JSON. Pode demorar alguns segundos dependendo da quantidade de dados.
+            <div className="flex flex-col sm:flex-row gap-4">
+              <button
+                onClick={handleExportBackup}
+                disabled={isExporting || isImporting}
+                className="bg-muted text-foreground px-4 py-2 rounded-md font-medium flex items-center justify-center gap-2 hover:bg-muted/80 border transition-colors disabled:opacity-50 flex-1 sm:flex-none"
+              >
+                <Download size={18} className={isExporting ? 'animate-bounce' : ''} />
+                {isExporting ? 'Gerando...' : 'Exportar Backup Completo (JSON)'}
+              </button>
+              
+              <label className={`bg-red-500/10 text-red-500 border border-red-500/20 px-4 py-2 rounded-md font-medium flex items-center justify-center gap-2 hover:bg-red-500/20 transition-colors cursor-pointer flex-1 sm:flex-none ${(isExporting || isImporting) ? 'opacity-50 pointer-events-none' : ''}`}>
+                <Upload size={18} className={isImporting ? 'animate-bounce' : ''} />
+                {isImporting ? 'Importando...' : 'Importar Backup'}
+                <input 
+                  type="file" 
+                  accept=".json" 
+                  onChange={handleImportBackup} 
+                  className="hidden" 
+                  disabled={isExporting || isImporting}
+                />
+              </label>
+            </div>
+            
+            <p className="text-xs text-muted-foreground mt-3">
+              <strong>Exportar:</strong> Irá baixar todos os registros do Firestore em um único arquivo JSON.<br/>
+              <strong>Importar:</strong> Envia um arquivo JSON de backup para o Firestore. <strong>Isso irá recriar os dados com os IDs originais!</strong>
             </p>
           </div>
         </AppCardContent>
