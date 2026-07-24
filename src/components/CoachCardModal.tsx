@@ -35,43 +35,53 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
   const getCoachRank = (titlesCount: number, clubsCount: number, nationalCount: number) => {
-    // Níveis Lendários Absolutos
+    // 1. Níveis Divinos (Focados puramente na insanidade de títulos)
     if (titlesCount >= 100) return 'Deus do Futebol';
-    if (titlesCount >= 75) return 'Lenda Absoluta';
-    if (titlesCount >= 50) return 'Treinador Imortal';
+    if (titlesCount >= 75) return 'Técnico Imortal';
+    if (titlesCount >= 50) return 'Lenda Absoluta';
     
-    // Combinações de Seleções + Títulos
-    if (nationalCount >= 8 && titlesCount >= 15) return 'Rei das Copas';
-    if (nationalCount >= 5 && titlesCount >= 8) return 'Mestre das Nações';
+    // 2. Cenários Especiais Extremos
+    if (nationalCount >= 15 && titlesCount >= 10) return 'Imperador das Copas';
+    if (titlesCount >= 25 && clubsCount <= 3) return 'Mito da Fidelidade'; // Muitos títulos em poucos times
+    if (clubsCount >= 30 && titlesCount <= 5) return 'Técnico Mercenário'; // Rodou o mundo, ganhou pingado
+    if (clubsCount >= 20 && titlesCount === 0) return 'Professor Sofredor'; // Muito time, nenhuma taça
+    if (nationalCount >= 10 && titlesCount === 0) return 'Turista de Copas'; // Muitas seleções, nenhum título
+
+    // 3. Foco em Seleções (Internacional)
+    if (nationalCount >= 10 && titlesCount >= 8) return 'Rei das Nações';
+    if (nationalCount >= 6 && titlesCount >= 10) return 'Mestre Internacional';
+    if (nationalCount >= 5 && titlesCount <= 3) return 'Técnico Globalizado';
     
-    // Níveis Altos de Títulos
+    // 4. Altos Títulos (Geral)
     if (titlesCount >= 40) return 'Ícone Histórico';
     if (titlesCount >= 30) return 'Lenda Viva';
+    if (titlesCount >= 25) return 'Técnico Soberano';
     if (titlesCount >= 20) return 'Mestre da Tática';
     if (titlesCount >= 15) return 'Gênio da Prancheta';
-    if (titlesCount >= 10) return 'Treinador Multicampeão';
+    if (titlesCount >= 12) return 'Técnico Multicampeão';
     
-    // Cenários de Viajante (Muitos times, poucos títulos)
-    if (clubsCount >= 20 && titlesCount <= 3) return 'Eterno Viajante';
-    if (clubsCount >= 15 && titlesCount === 0) return 'Professor Sofredor';
+    // 5. Cenários de "Andarilho" (Muitos clubes, títulos medianos/baixos)
+    if (clubsCount >= 15 && titlesCount <= 4) return 'Técnico Mochileiro';
     if (clubsCount >= 10 && titlesCount <= 2) return 'Andarilho da Bola';
-    
-    // Níveis Médios de Títulos
-    if (titlesCount >= 7) return 'Treinador Consagrado';
-    if (titlesCount >= 4) return 'Treinador Vencedor';
-    
-    // Especialista em rodar seleções sem brilhar tanto
-    if (nationalCount >= 5) return 'Técnico Global';
+    if (clubsCount >= 8 && titlesCount <= 1) return 'Técnico Folclórico';
 
-    // Níveis Iniciais de Títulos
-    if (titlesCount >= 2) return 'Treinador Promissor';
+    // 6. Níveis Consagrados
+    if (titlesCount >= 9) return 'Técnico Consagrado';
+    if (titlesCount >= 7) return 'Técnico de Elite';
+    if (titlesCount >= 5 && clubsCount <= 4) return 'Técnico Eficiente';
+    if (titlesCount >= 4) return 'Técnico Vencedor';
+    
+    // 7. Níveis Iniciais de Conquista
+    if (titlesCount >= 3) return 'Técnico Respeitado';
+    if (titlesCount >= 2) return 'Técnico Promissor';
     if (titlesCount === 1) return 'Campeão Estreante';
     
-    // Zero Títulos com variações
-    if (clubsCount >= 7) return 'Treinador Persistente';
-    if (clubsCount >= 4) return 'Treinador Esforçado';
+    // 8. Zero Títulos
+    if (clubsCount >= 6) return 'Técnico Persistente';
+    if (clubsCount >= 4) return 'Técnico Esforçado';
+    if (clubsCount >= 2) return 'Técnico Amador';
     
-    return 'Treinador Iniciante';
+    return 'Técnico Iniciante';
   };
 
   const [circleColor, setCircleColor] = useState('#eab308');
@@ -159,6 +169,14 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     clone.style.position = 'absolute';
     clone.style.top = '-9999px';
     clone.style.left = '-9999px';
+    
+    // Adiciona margens laterais na hora de exportar para "engordar" a imagem.
+    // Isso melhora a proporção (aspect ratio) para que o WhatsApp não precise
+    // cortar o topo e o fundo na miniatura do chat.
+    clone.style.paddingLeft = '60px';
+    clone.style.paddingRight = '60px';
+    clone.style.paddingTop = '40px';
+    clone.style.paddingBottom = '40px';
     document.body.appendChild(clone);
 
     try {
@@ -250,7 +268,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="shrink-0 relative w-[360px] sm:w-[400px] pt-10 px-8 pb-10 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-[320px] sm:w-[360px] pt-6 px-6 pb-6 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -259,20 +277,20 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           
           {/* Header (Initials) */}
           <div 
-            className="w-24 h-24 rounded-full flex items-center justify-center text-4xl font-black text-slate-900 border-4 border-slate-900 mt-4 z-10 shrink-0"
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-black text-slate-900 border-2 sm:border-4 border-slate-900 mt-2 z-10 shrink-0"
             style={{ 
               background: circleColor,
-              boxShadow: `0 0 20px ${circleColor}80`
+              boxShadow: `0 0 15px ${circleColor}80`
             }}
           >
             {coach.nome.substring(0, 2).toUpperCase()}
           </div>
           
-          <div className="text-center mt-4 z-10">
-            <h2 className="text-2xl font-black text-white uppercase tracking-wider text-center leading-tight">
+          <div className="text-center mt-3 z-10">
+            <h2 className="text-lg sm:text-xl font-black text-white uppercase tracking-wider text-center leading-tight">
               {coach.nome}
             </h2>
-            <div className="text-yellow-400 font-bold text-sm tracking-widest uppercase mb-4">
+            <div className="text-yellow-400 font-bold text-[10px] sm:text-xs tracking-widest uppercase mb-2">
               {getCoachRank(totalTitulos, clubes.length, selecoes.length)}
             </div>
           </div>
@@ -281,35 +299,35 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-2 z-10 shrink-0" />
 
           {/* Stats Grid */}
-          <div className="w-full grid grid-cols-3 gap-2 text-center mt-2 z-10 shrink-0">
+          <div className="w-full grid grid-cols-3 gap-2 text-center mt-1 z-10 shrink-0">
             <div className="flex flex-col">
-              <span className="text-xl font-bold">{totalTitulos}</span>
-              <span className="text-[10px] uppercase text-slate-400">Títulos</span>
+              <span className="text-lg sm:text-xl font-bold">{totalTitulos}</span>
+              <span className="text-[9px] uppercase text-slate-400">Títulos</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-xl font-bold">{winRate.toFixed(1)}%</span>
-              <span className="text-[10px] uppercase text-slate-400">Aproveitamento</span>
+              <span className="text-lg sm:text-xl font-bold">{winRate.toFixed(1)}%</span>
+              <span className="text-[9px] uppercase text-slate-400">Aproveitamento</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-xl font-bold">{totalJogos}</span>
-              <span className="text-[10px] uppercase text-slate-400">Jogos</span>
+              <span className="text-lg sm:text-xl font-bold">{totalJogos}</span>
+              <span className="text-[9px] uppercase text-slate-400">Jogos</span>
             </div>
           </div>
 
-          <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-4 z-10 shrink-0" />
+          <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-3 z-10 shrink-0" />
 
           {/* Titles */}
           <div className="w-full flex flex-col justify-center gap-2 z-10 shrink-0">
             <p className="text-[10px] uppercase text-slate-400 text-center tracking-widest mb-1 shrink-0">Conquistas</p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               {hallItems.length > 0 ? hallItems.map((item, idx) => (
                 <div key={idx} className="flex flex-col items-center">
                   {item.comp?.logoTrofeu ? (
-                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-8 h-8 object-contain drop-shadow-md" />
+                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-6 h-6 sm:w-7 sm:h-7 object-contain drop-shadow-md" />
                   ) : (
-                    <Trophy className="w-8 h-8 text-yellow-500 drop-shadow-md" />
+                    <Trophy className="w-6 h-6 sm:w-7 sm:h-7 text-yellow-500 drop-shadow-md" />
                   )}
-                  <span className="font-black text-sm mt-1">{item.list.length}x</span>
+                  <span className="font-black text-[10px] sm:text-xs mt-0.5">{item.list.length}x</span>
                 </div>
               )) : (
                 <p className="text-xs text-slate-400 italic">Nenhum título oficial.</p>
@@ -318,20 +336,20 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           </div>
 
           {(clubes.length > 0 || selecoes.length > 0) && (
-            <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-4 z-10 shrink-0" />
+            <div className="w-full h-px bg-gradient-to-r from-transparent via-slate-500 to-transparent my-3 z-10 shrink-0" />
           )}
 
           {/* Teams Grid */}
-          <div className="w-full flex flex-col items-center gap-3 z-10">
+          <div className="w-full flex flex-col items-center gap-2 z-10">
             {clubes.length > 0 && (
-              <div className="flex flex-col items-center gap-2 w-full">
+              <div className="flex flex-col items-center gap-1.5 w-full">
                 <p className="text-[9px] uppercase text-slate-400 tracking-widest">Clubes</p>
-                <div className="flex flex-wrap justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-1.5">
                   {clubes.map(clube => (
                     clube.escudo ? (
-                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
+                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-5 h-5 sm:w-6 sm:h-6 object-contain drop-shadow-md" title={clube.nome} />
                     ) : (
-                      <div key={clube.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
+                      <div key={clube.id} className="w-5 h-5 sm:w-6 sm:h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
                         {clube.nome.substring(0, 2).toUpperCase()}
                       </div>
                     )
@@ -341,14 +359,14 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
             )}
             
             {selecoes.length > 0 && (
-              <div className="flex flex-col items-center gap-2 w-full mt-2">
+              <div className="flex flex-col items-center gap-1.5 w-full mt-1.5">
                 <p className="text-[9px] uppercase text-slate-400 tracking-widest">Seleções</p>
-                <div className="flex flex-wrap justify-center gap-2">
+                <div className="flex flex-wrap justify-center gap-1.5">
                   {selecoes.map(selecao => (
                     selecao.escudo ? (
-                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
+                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-5 h-5 sm:w-6 sm:h-6 object-contain drop-shadow-md" title={selecao.nome} />
                     ) : (
-                      <div key={selecao.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
+                      <div key={selecao.id} className="w-5 h-5 sm:w-6 sm:h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
                         {selecao.nome.substring(0, 2).toUpperCase()}
                       </div>
                     )
@@ -359,7 +377,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           </div>
 
           {/* Footer watermark */}
-          <div className="mt-auto pt-6 opacity-30 flex items-center justify-center w-full z-10 shrink-0">
+          <div className="mt-auto pt-4 opacity-30 flex items-center justify-center w-full z-10 shrink-0">
             <span className="text-[8px] font-bold tracking-widest uppercase">Brasfoot Ranking</span>
           </div>
         </div>
