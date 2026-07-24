@@ -70,11 +70,15 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         scale: 3, 
         useCORS: true, 
         allowTaint: false,
+        imageTimeout: 10000,
         onclone: (_doc, el) => {
           const clonedImgs = el.querySelectorAll('img');
           clonedImgs.forEach(img => {
             if (imageMap.has(img.src)) {
               img.src = imageMap.get(img.src)!;
+            } else if (img.src.startsWith('http') && !img.src.startsWith(window.location.origin) && !img.src.startsWith('blob:')) {
+              // If proxy failed, prevent html2canvas from hanging on CORS by using a transparent 1x1 pixel
+              img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
             }
           });
         }
