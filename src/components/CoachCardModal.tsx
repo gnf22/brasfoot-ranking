@@ -53,28 +53,49 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
       if (src.startsWith('http') && !src.startsWith(window.location.origin) && !src.startsWith('blob:')) {
         let success = false;
         
-        for (const proxy of proxies) {
-          if (success) break;
-          try {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
-            const response = await fetch(proxy(src), { signal: controller.signal });
-            clearTimeout(timeoutId);
-            
-            if (response.ok) {
-              const blob = await response.blob();
-              const blobUrl = URL.createObjectURL(blob);
-              blobUrls.push(blobUrl);
-              imageMap.set(src, blobUrl);
-              success = true;
+        // 1. Try native fetch first (for sites that support CORS like Wikipedia, Imgur)
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000);
+          const response = await fetch(src, { mode: 'cors', signal: controller.signal });
+          clearTimeout(timeoutId);
+          
+          if (response.ok) {
+            const blob = await response.blob();
+            const blobUrl = URL.createObjectURL(blob);
+            blobUrls.push(blobUrl);
+            imageMap.set(src, blobUrl);
+            success = true;
+          }
+        } catch (err) {
+          // Native fetch failed (CORS block or network error), fallback to proxies
+        }
+
+        // 2. Fallback to proxies if native fetch failed
+        if (!success) {
+          for (const proxy of proxies) {
+            if (success) break;
+            try {
+              const controller = new AbortController();
+              const timeoutId = setTimeout(() => controller.abort(), 4000);
+              const response = await fetch(proxy(src), { signal: controller.signal });
+              clearTimeout(timeoutId);
+              
+              if (response.ok) {
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                blobUrls.push(blobUrl);
+                imageMap.set(src, blobUrl);
+                success = true;
+              }
+            } catch (err) {
+              // Ignore proxy failure, try next
             }
-          } catch (err) {
-            // Ignore proxy failure, try next
           }
         }
         
         if (!success) {
-          console.warn('All proxies failed for:', src);
+          console.warn('Native and all proxies failed for:', src);
         }
       }
     }));
