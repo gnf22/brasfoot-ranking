@@ -81,7 +81,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="relative w-80 h-auto min-h-[450px] pt-6 px-6 pb-14 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-80 min-h-[450px] pt-6 px-6 pb-4 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -180,7 +180,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           </div>
 
           {/* Footer watermark */}
-          <div className="absolute bottom-2 opacity-30 flex items-center justify-center w-full z-10">
+          <div className="mt-auto pt-6 opacity-30 flex items-center justify-center w-full z-10 shrink-0">
             <span className="text-[8px] font-bold tracking-widest uppercase">Brasfoot Ranking</span>
           </div>
         </div>
