@@ -35,19 +35,46 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
   const getCoachRank = (titlesCount: number, clubsCount: number, nationalCount: number) => {
+    // Níveis Lendários Absolutos
+    if (titlesCount >= 100) return 'Deus do Futebol';
+    if (titlesCount >= 75) return 'Lenda Absoluta';
     if (titlesCount >= 50) return 'Treinador Imortal';
+    
+    // Combinações de Seleções + Títulos
+    if (nationalCount >= 8 && titlesCount >= 15) return 'Rei das Copas';
+    if (nationalCount >= 5 && titlesCount >= 8) return 'Mestre das Nações';
+    
+    // Níveis Altos de Títulos
+    if (titlesCount >= 40) return 'Ícone Histórico';
     if (titlesCount >= 30) return 'Lenda Viva';
-    if (nationalCount >= 10) return 'Mestre das Nações';
-    if (titlesCount >= 16) return 'Mestre da Tática';
-    if (clubsCount >= 15) return 'Andarilho da Bola';
-    if (titlesCount >= 6) return 'Treinador Consagrado';
-    if (nationalCount >= 3) return 'Comandante Internacional';
-    if (titlesCount >= 1) return 'Treinador Experiente';
-    if (clubsCount >= 5) return 'Treinador Persistente';
+    if (titlesCount >= 20) return 'Mestre da Tática';
+    if (titlesCount >= 15) return 'Gênio da Prancheta';
+    if (titlesCount >= 10) return 'Treinador Multicampeão';
+    
+    // Cenários de Viajante (Muitos times, poucos títulos)
+    if (clubsCount >= 20 && titlesCount <= 3) return 'Eterno Viajante';
+    if (clubsCount >= 15 && titlesCount === 0) return 'Professor Sofredor';
+    if (clubsCount >= 10 && titlesCount <= 2) return 'Andarilho da Bola';
+    
+    // Níveis Médios de Títulos
+    if (titlesCount >= 7) return 'Treinador Consagrado';
+    if (titlesCount >= 4) return 'Treinador Vencedor';
+    
+    // Especialista em rodar seleções sem brilhar tanto
+    if (nationalCount >= 5) return 'Técnico Global';
+
+    // Níveis Iniciais de Títulos
+    if (titlesCount >= 2) return 'Treinador Promissor';
+    if (titlesCount === 1) return 'Campeão Estreante';
+    
+    // Zero Títulos com variações
+    if (clubsCount >= 7) return 'Treinador Persistente';
+    if (clubsCount >= 4) return 'Treinador Esforçado';
+    
     return 'Treinador Iniciante';
   };
 
-  const [nameColor, setNameColor] = useState('#ffffff');
+  const [circleColor, setCircleColor] = useState('#eab308');
 
   const generateCanvas = async (): Promise<Blob | null> => {
     if (!cardRef.current) return null;
@@ -210,11 +237,11 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* Actions Bar */}
         <div className="w-[360px] sm:w-[400px] flex justify-between items-center mb-4 shrink-0">
           <div className="flex items-center gap-2 bg-secondary/30 px-3 py-1.5 rounded-lg">
-            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cor do Nome</label>
+            <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Cor da Bolinha</label>
             <input 
               type="color" 
-              value={nameColor}
-              onChange={(e) => setNameColor(e.target.value)}
+              value={circleColor}
+              onChange={(e) => setCircleColor(e.target.value)}
               className="w-6 h-6 p-0 border-0 rounded cursor-pointer bg-transparent"
             />
           </div>
@@ -231,15 +258,18 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none" />
           
           {/* Header (Initials) */}
-          <div className="w-24 h-24 bg-gradient-to-tr from-yellow-500 to-yellow-300 rounded-full flex items-center justify-center text-4xl font-black text-slate-900 shadow-[0_0_20px_rgba(234,179,8,0.5)] border-4 border-slate-900 mt-4 z-10 shrink-0">
+          <div 
+            className="w-24 h-24 rounded-full flex items-center justify-center text-4xl font-black text-slate-900 border-4 border-slate-900 mt-4 z-10 shrink-0"
+            style={{ 
+              background: circleColor,
+              boxShadow: `0 0 20px ${circleColor}80`
+            }}
+          >
             {coach.nome.substring(0, 2).toUpperCase()}
           </div>
           
           <div className="text-center mt-4 z-10">
-            <h2 
-              className="text-2xl font-black uppercase tracking-wider text-center leading-tight"
-              style={{ color: nameColor }}
-            >
+            <h2 className="text-2xl font-black text-white uppercase tracking-wider text-center leading-tight">
               {coach.nome}
             </h2>
             <div className="text-yellow-400 font-bold text-sm tracking-widest uppercase mb-4">
