@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import html2canvas from 'html2canvas';
+import domtoimage from 'dom-to-image-more';
 import { Download, Share2, Trophy } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { Modal } from './common/Modal';
@@ -34,58 +34,87 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
   const clubes = coachTeams.filter(t => t.tipo !== 'Selecao');
   const selecoes = coachTeams.filter(t => t.tipo === 'Selecao');
 
-  const generateCanvas = async () => {
+  const generateCanvas = async (): Promise<Blob | null> => {
     if (!cardRef.current) return null;
     
     const imgs = cardRef.current.querySelectorAll('img');
-    const imageMap = new Map<string, string>(); // original src -> blobUrl
+    const imageMap = new Map<string, string>();
     const blobUrls: string[] = [];
 
-    // Fetch images in parallel with timeout
+    const proxies = [
+      (url: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+      (url: string) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+      (url: string) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+    ];
+
+    // Fetch images in parallel with multiple proxy fallbacks
     await Promise.all(Array.from(imgs).map(async (img) => {
       const src = img.src;
       if (src.startsWith('http') && !src.startsWith(window.location.origin) && !src.startsWith('blob:')) {
-        try {
-          const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(src)}`;
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 8000); // 8 seconds timeout
-          
-          const response = await fetch(proxyUrl, { signal: controller.signal });
-          clearTimeout(timeoutId);
-          
-          if (!response.ok) throw new Error('Proxy failed');
-          const blob = await response.blob();
-          const blobUrl = URL.createObjectURL(blob);
-          blobUrls.push(blobUrl);
-          imageMap.set(src, blobUrl);
-        } catch (err) {
-          console.warn('Failed to pre-fetch image via proxy:', src);
+        let success = false;
+        
+        for (const proxy of proxies) {
+          if (success) break;
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4000);
+            const response = await fetch(proxy(src), { signal: controller.signal });
+            clearTimeout(timeoutId);
+            
+            if (response.ok) {
+              const blob = await response.blob();
+              const blobUrl = URL.createObjectURL(blob);
+              blobUrls.push(blobUrl);
+              imageMap.set(src, blobUrl);
+              success = true;
+            }
+          } catch (err) {
+            // Ignore proxy failure, try next
+          }
+        }
+        
+        if (!success) {
+          console.warn('All proxies failed for:', src);
         }
       }
     }));
 
+    // Apply blob URLs to a cloned DOM tree manually to avoid mutating real DOM
+    const clone = cardRef.current.cloneNode(true) as HTMLElement;
+    const clonedImgs = clone.querySelectorAll('img');
+    clonedImgs.forEach(img => {
+      if (imageMap.has(img.src)) {
+        img.src = imageMap.get(img.src)!;
+      } else if (img.src.startsWith('http') && !img.src.startsWith(window.location.origin) && !img.src.startsWith('blob:')) {
+        // Hide image completely if it failed to load via all proxies, preventing crash
+        img.style.display = 'none';
+        img.removeAttribute('src');
+      }
+    });
+
+    // Ensure the clone is visible for rendering
+    clone.style.position = 'absolute';
+    clone.style.top = '-9999px';
+    clone.style.left = '-9999px';
+    document.body.appendChild(clone);
+
     try {
-      const canvas = await html2canvas(cardRef.current, { 
-        backgroundColor: null, 
-        scale: 3, 
-        useCORS: true, 
-        allowTaint: false,
-        imageTimeout: 10000,
-        onclone: (_doc, el) => {
-          const clonedImgs = el.querySelectorAll('img');
-          clonedImgs.forEach(img => {
-            if (imageMap.has(img.src)) {
-              img.src = imageMap.get(img.src)!;
-            } else if (img.src.startsWith('http') && !img.src.startsWith(window.location.origin) && !img.src.startsWith('blob:')) {
-              // If proxy failed, prevent html2canvas from hanging on CORS by using a transparent 1x1 pixel
-              img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-            }
-          });
+      const scale = 3;
+      const dataUrl = await domtoimage.toPng(clone, {
+        width: clone.offsetWidth * scale,
+        height: clone.offsetHeight * scale,
+        style: {
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+          width: `${clone.offsetWidth}px`,
+          height: `${clone.offsetHeight}px`,
         }
       });
-      return canvas;
+      
+      const res = await fetch(dataUrl);
+      return await res.blob();
     } finally {
-      // Cleanup created blobs
+      document.body.removeChild(clone);
       blobUrls.forEach(url => URL.revokeObjectURL(url));
     }
   };
@@ -94,18 +123,19 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     if (!cardRef.current) return;
     const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await generateCanvas();
-      if (!canvas) throw new Error('Canvas nulo');
+      const blob = await generateCanvas();
+      if (!blob) throw new Error('Canvas nulo');
       
-      const url = canvas.toDataURL('image/png');
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = `card-${coach.nome.replace(/\s+/g, '-').toLowerCase()}.png`;
       a.click();
+      URL.revokeObjectURL(url);
       toast.success('Imagem baixada!', { id: toastId });
     } catch (e) {
       console.error(e);
-      toast.error('Erro ao gerar imagem. Tente usar imagens de sites como Imgur.', { id: toastId });
+      toast.error('Erro ao gerar imagem.', { id: toastId });
     }
   };
 
@@ -113,32 +143,25 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     if (!cardRef.current) return;
     const toastId = toast.loading('Gerando imagem...');
     try {
-      const canvas = await generateCanvas();
-      if (!canvas) throw new Error('Canvas nulo');
+      const blob = await generateCanvas();
+      if (!blob) throw new Error('Canvas nulo');
       
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          toast.error('Erro ao gerar arquivo.', { id: toastId });
-          return;
-        }
-        
-        const file = new File([blob], 'card.png', { type: 'image/png' });
-        
-        // try navigator.share with files
-        if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-          toast.dismiss(toastId);
-          await navigator.share({
-            title: 'Card do Treinador',
-            text: `Estatísticas incríveis de ${coach.nome}!`,
-            files: [file]
-          });
-        } else {
-          toast.dismiss(toastId);
-          // Fallback se n suportar arquivo ou web share API
-          const text = encodeURIComponent(`Olha as estatísticas de ${coach.nome}!\nTítulos: ${totalTitulos}\nVitórias: ${totalVitorias}`);
-          window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-        }
-      }, 'image/png');
+      const file = new File([blob], 'card.png', { type: 'image/png' });
+      
+      // try navigator.share with files
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        toast.dismiss(toastId);
+        await navigator.share({
+          title: 'Card do Treinador',
+          text: `Estatísticas incríveis de ${coach.nome}!`,
+          files: [file]
+        });
+      } else {
+        toast.dismiss(toastId);
+        // Fallback se n suportar arquivo ou web share API
+        const text = encodeURIComponent(`Olha as estatísticas de ${coach.nome}!\nTítulos: ${totalTitulos}\nVitórias: ${totalVitorias}`);
+        window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+      }
     } catch (e) {
       console.error(e);
       toast.error('Erro ao compartilhar.', { id: toastId });
