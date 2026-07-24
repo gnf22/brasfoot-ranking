@@ -139,124 +139,132 @@ export function Teams() {
             </div>
           ) : (
             <div className="flex flex-col">
-              {sortedCountries.map((country) => (
-                <div key={country} className="mb-4">
-                  <div className="bg-muted/50 px-6 py-2 border-b border-t font-semibold text-sm text-foreground">
-                    {country}
-                  </div>
-                  
-                  {/* DESKTOP TABLE */}
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full text-sm text-left">
-                      <thead className="text-xs uppercase text-muted-foreground border-b bg-background">
-                        <tr>
-                          <th className="px-6 py-3 font-medium">Clube</th>
-                          <th className="px-6 py-3 font-medium">Cores</th>
-                          <th className="px-6 py-3 font-medium">Status</th>
-                          {isAdmin && <th className="px-6 py-3 font-medium text-right">Ações</th>}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {groupedTeams[country].map((team) => (
-                          <tr key={team.id} className="hover:bg-muted/30 transition-colors">
-                            <td className="px-6 py-4 font-medium flex items-center gap-3">
-                              {team.escudo ? (
-                                <img src={team.escudo} alt={team.nome} className="w-8 h-8 object-contain" />
-                              ) : (
-                                <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center text-xs font-bold">
-                                  {team.nome.substring(0, 2).toUpperCase()}
-                                </div>
-                              )}
-                              <Link to={`/teams/${team.id}`} className="text-primary hover:underline hover:opacity-80 transition-opacity">
-                                {team.nome}
-                              </Link>
-                            </td>
-                            <td className="px-6 py-4">
-                              <div className="flex items-center gap-2">
-                                <div className="w-4 h-4 rounded-full border shadow-sm" style={{ backgroundColor: team.corPrimaria || '#ff0000' }} title="Cor Primária" />
-                                <div className="w-4 h-4 rounded-full border shadow-sm" style={{ backgroundColor: team.corSecundaria || '#000000' }} title="Cor Secundária" />
-                              </div>
-                            </td>
-                            <td className="px-6 py-4">
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${team.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                {team.ativo ? 'Ativo' : 'Inativo'}
-                              </span>
-                            </td>
-                            {isAdmin && (
-                              <td className="px-6 py-4 text-right">
-                                <div className="flex justify-end gap-2">
-                                  <button 
-                                    onClick={() => handleOpenModal(team)}
-                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                                    title="Editar"
-                                  >
-                                    <Edit className="w-4 h-4" />
-                                  </button>
-                                  <button 
-                                    onClick={() => handleDelete(team.id)}
-                                    className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                                    title="Excluir"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* MOBILE CARDS */}
-                  <div className="md:hidden divide-y divide-border">
-                    {groupedTeams[country].map((team) => (
-                      <div key={team.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
-                        <div className="flex justify-between items-center">
-                          <div className="flex items-center gap-3">
+              {/* DESKTOP TABLE */}
+              <div className="hidden md:block overflow-x-auto overflow-y-hidden">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs uppercase text-muted-foreground border-b bg-background">
+                    <tr>
+                      <th className="px-6 py-3 font-medium">Clube</th>
+                      <th className="px-6 py-3 font-medium">Cores</th>
+                      <th className="px-6 py-3 font-medium">Status</th>
+                      {isAdmin && <th className="px-6 py-3 font-medium text-right">Ações</th>}
+                    </tr>
+                  </thead>
+                  {sortedCountries.map((country) => (
+                    <tbody key={country} className="divide-y divide-border">
+                      <tr>
+                        <td colSpan={isAdmin ? 4 : 3} className="bg-muted/50 px-6 py-2 border-b border-t font-semibold text-sm text-foreground">
+                          {country}
+                        </td>
+                      </tr>
+                      {groupedTeams[country].map((team) => (
+                        <tr key={team.id} className="hover:bg-muted/30 transition-colors">
+                          <td className="px-6 py-4 font-medium flex items-center gap-3">
                             {team.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-10 h-10 object-contain" />
+                              <img src={team.escudo} alt={team.nome} className="w-8 h-8 object-contain" />
                             ) : (
-                              <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center text-sm font-bold">
+                              <div className="w-8 h-8 bg-muted rounded-full flex items-center justify-center text-xs font-bold">
                                 {team.nome.substring(0, 2).toUpperCase()}
                               </div>
                             )}
-                            <div>
-                              <Link to={`/teams/${team.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
-                                {team.nome}
-                              </Link>
-                              <div className="flex items-center gap-2 mt-1.5">
-                                <div className="w-3.5 h-3.5 rounded-full border shadow-sm" style={{ backgroundColor: team.corPrimaria || '#ff0000' }} />
-                                <div className="w-3.5 h-3.5 rounded-full border shadow-sm" style={{ backgroundColor: team.corSecundaria || '#000000' }} />
+                            <Link to={`/teams/${team.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
+                              {team.nome}
+                            </Link>
+                          </td>
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-2">
+                              <div className="w-4 h-4 rounded-full border shadow-sm" style={{ backgroundColor: team.corPrimaria || '#ff0000' }} title="Cor Primária" />
+                              <div className="w-4 h-4 rounded-full border shadow-sm" style={{ backgroundColor: team.corSecundaria || '#000000' }} title="Cor Secundária" />
+                            </div>
+                          </td>
+                          <td className="px-6 py-4">
+                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${team.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                              {team.ativo ? 'Ativo' : 'Inativo'}
+                            </span>
+                          </td>
+                          {isAdmin && (
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex justify-end gap-2">
+                                <button 
+                                  onClick={() => handleOpenModal(team)}
+                                  className="p-2 text-blue-400 hover:bg-blue-500/10 rounded-md transition-colors"
+                                  title="Editar"
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </button>
+                                <button 
+                                  onClick={() => handleDelete(team.id)}
+                                  className="p-2 text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
+                                  title="Excluir"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
                               </div>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+              </div>
+
+              {/* MOBILE CARDS */}
+              <div className="md:hidden divide-y divide-border">
+                {sortedCountries.map((country) => (
+                  <div key={country}>
+                    <div className="bg-muted/50 px-4 py-1.5 border-b border-t font-semibold text-xs text-foreground uppercase tracking-wider">
+                      {country}
+                    </div>
+                    {groupedTeams[country].map((team) => (
+                      <div key={team.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
+                            {team.escudo ? (
+                              <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
+                            ) : (
+                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                                {team.nome.substring(0, 2).toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col overflow-hidden pr-2">
+                            <Link to={`/teams/${team.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
+                              {team.nome}
+                            </Link>
+                            <div className="flex items-center gap-2 mt-1">
+                              <div className="flex items-center gap-1">
+                                <div className="w-2.5 h-2.5 rounded-full border shadow-sm" style={{ backgroundColor: team.corPrimaria || '#ff0000' }} />
+                                <div className="w-2.5 h-2.5 rounded-full border shadow-sm" style={{ backgroundColor: team.corSecundaria || '#000000' }} />
+                              </div>
+                              <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${team.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                                {team.ativo ? 'Ativo' : 'Inativo'}
+                              </span>
                             </div>
                           </div>
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium shrink-0 ml-2 ${team.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                            {team.ativo ? 'Ativo' : 'Inativo'}
-                          </span>
                         </div>
                         
                         {isAdmin && (
-                          <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
+                          <div className="flex items-center gap-0.5 shrink-0 ml-1 border-l pl-2">
                             <button 
                               onClick={() => handleOpenModal(team)}
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                             >
-                              <Edit className="w-4 h-4" /> Editar
+                              <Edit className="w-4 h-4" />
                             </button>
                             <button 
                               onClick={() => handleDelete(team.id)}
-                              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                             >
-                              <Trash2 className="w-4 h-4" /> Excluir
+                              <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
                         )}
                       </div>
                     ))}
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </AppCardContent>

@@ -303,7 +303,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -330,7 +330,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -357,7 +357,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -384,7 +384,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -412,7 +412,7 @@ export function Dashboard() {
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
                     <div className="flex flex-col">
-                      <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-primary hover:underline leading-tight">
+                      <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors leading-tight">
                         {row.coach?.nome}
                       </Link>
                       <span className="text-xs text-muted-foreground">{row.team?.nome}</span>
@@ -441,7 +441,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -468,7 +468,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -495,7 +495,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -527,7 +527,7 @@ export function Dashboard() {
                 <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -554,7 +554,7 @@ export function Dashboard() {
                 <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -581,7 +581,7 @@ export function Dashboard() {
                 <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>
@@ -608,7 +608,7 @@ export function Dashboard() {
                 <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
                   <div className="flex items-center gap-3">
                     <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-primary hover:underline">
+                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                       {row.coach?.nome}
                     </Link>
                   </div>

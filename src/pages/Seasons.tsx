@@ -124,7 +124,7 @@ export function Seasons() {
                   {seasons.map((season) => (
                     <tr key={season.id} className="hover:bg-muted/50 transition-colors">
                       <td className="px-6 py-4 font-medium">
-                        <Link to={`/seasons/${season.id}`} className="text-primary hover:underline hover:opacity-80 transition-opacity">
+                        <Link to={`/seasons/${season.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                           {season.descricao}
                         </Link>
                       </td>
@@ -162,29 +162,31 @@ export function Seasons() {
               {/* MOBILE CARDS */}
               <div className="md:hidden divide-y">
                 {seasons.map((season) => (
-                  <div key={season.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
-                    <div className="flex justify-between items-center">
-                      <Link to={`/seasons/${season.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
-                        Temporada {season.anoInicio}
+                  <div key={season.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
+                    <div className="flex flex-col overflow-hidden pr-2">
+                      <Link to={`/seasons/${season.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
+                        {season.descricao}
                       </Link>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium shrink-0 ml-2 ${season.ativa ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {season.ativa ? 'Ativa' : 'Inativa'}
-                      </span>
+                      <div className="flex items-center mt-1">
+                        <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${season.ativa ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                          {season.ativa ? 'Ativa' : 'Inativa'}
+                        </span>
+                      </div>
                     </div>
                     
                     {isAdmin && (
-                      <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
+                      <div className="flex items-center gap-0.5 shrink-0 ml-1">
                         <button 
                           onClick={() => handleOpenModal(season)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                         >
-                          <Edit className="w-4 h-4" /> Editar
+                          <Edit className="w-4 h-4" />
                         </button>
                         <button 
                           onClick={() => handleDelete(season.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                         >
-                          <Trash2 className="w-4 h-4" /> Excluir
+                          <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                     )}

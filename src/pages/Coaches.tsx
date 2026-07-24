@@ -144,7 +144,7 @@ export function Coaches() {
                     return (
                       <tr key={coach.id} className="hover:bg-muted/50 transition-colors">
                         <td className="px-6 py-4 font-medium">
-                          <Link to={`/coaches/${coach.id}`} className="text-primary hover:underline hover:opacity-80 transition-opacity">
+                          <Link to={`/coaches/${coach.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                             {coach.nome}
                           </Link>
                         </td>
@@ -187,7 +187,7 @@ export function Coaches() {
                   <div key={coach.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
                     <div className="flex justify-between items-start">
                       <div>
-                        <Link to={`/coaches/${coach.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight mb-1">
+                        <Link to={`/coaches/${coach.id}`} className="font-semibold text-lg text-foreground hover:text-primary transition-colors block leading-tight mb-1">
                           {coach.nome}
                         </Link>
                         <div className="text-sm font-medium">Nacionalidade</div>

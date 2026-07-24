@@ -101,13 +101,7 @@ export function Competitions() {
     return a.nome.localeCompare(b.nome);
   });
 
-  const renderLocal = (comp: Competition) => {
-    if (comp.tipo === 'Mundial') return 'Mundial';
-    if (comp.tipo === 'Continental') return comp.continente;
-    if (comp.pais && comp.continente) return `${comp.pais} - ${comp.continente}`;
-    if (comp.pais) return comp.pais;
-    return comp.continente || '-';
-  };
+
 
   return (
     <PageContainer>
@@ -158,7 +152,6 @@ export function Competitions() {
                   <tr>
                     <th className="px-6 py-3 font-medium">Nome</th>
                     <th className="px-6 py-3 font-medium">Tipo</th>
-                    <th className="px-6 py-3 font-medium">Local</th>
                     <th className="px-6 py-3 font-medium">Status</th>
                     {isAdmin && <th className="px-6 py-3 font-medium text-right">Ações</th>}
                   </tr>
@@ -172,14 +165,13 @@ export function Competitions() {
                         ) : null}
                         <div>
                           <p>
-                            <Link to={`/competitions/${comp.id}`} className="hover:underline text-primary font-semibold">
+                            <Link to={`/competitions/${comp.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
                               {comp.nome}
                             </Link>
                           </p>
                         </div>
                       </td>
                       <td className="px-6 py-4">{comp.tipo}</td>
-                      <td className="px-6 py-4">{renderLocal(comp)}</td>
                       <td className="px-6 py-4">
                         <span className={`px-2 py-1 rounded-full text-xs font-medium ${comp.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
                           {comp.ativo ? 'Ativo' : 'Inativo'}
@@ -214,50 +206,54 @@ export function Competitions() {
               {/* MOBILE CARDS */}
               <div className="md:hidden divide-y">
                 {filteredCompetitions.map((comp) => (
-                  <div key={comp.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
+                  <div key={comp.id} className="p-3 flex flex-col gap-3 bg-card hover:bg-accent/50 transition-colors">
                     <div className="flex justify-between items-start">
-                      <div className="flex items-center gap-3">
-                        {comp.logo ? (
-                          <img src={comp.logo} alt={comp.nome} className="w-8 h-8 object-contain" />
-                        ) : null}
-                        <div>
-                          <Link to={`/competitions/${comp.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
+                          {comp.logo ? (
+                            <img src={comp.logo} alt={comp.nome} className="w-full h-full object-contain drop-shadow-sm" />
+                          ) : (
+                            <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                              {comp.nome.substring(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col overflow-hidden pr-2">
+                          <Link to={`/competitions/${comp.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
                             {comp.nome}
                           </Link>
+                          <div className="flex items-center gap-2 mt-1">
+                            <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${comp.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                              {comp.ativo ? 'Ativo' : 'Inativo'}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium shrink-0 ml-2 ${comp.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                        {comp.ativo ? 'Ativo' : 'Inativo'}
-                      </span>
+                      
+                      {isAdmin && (
+                        <div className="flex items-center gap-0.5 shrink-0 ml-1 border-l pl-2">
+                          <button 
+                            onClick={() => handleOpenModal(comp)}
+                            className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button 
+                            onClick={() => handleDelete(comp.id)}
+                            className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-2 text-sm mt-2">
-                      <div>
-                        <span className="text-muted-foreground text-[10px] uppercase tracking-wider block">Tipo</span>
-                        <span className="font-medium">{comp.tipo}</span>
-                      </div>
-                      <div className="col-span-1">
-                        <span className="text-muted-foreground text-[10px] uppercase tracking-wider block">Local</span>
-                        <span className="font-medium">{renderLocal(comp)}</span>
+                    <div className="flex items-center gap-4 text-sm pt-2 border-t">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Tipo:</span>
+                        <span className="font-bold text-sm text-foreground truncate max-w-[100px]">{comp.tipo}</span>
                       </div>
                     </div>
-                    
-                    {isAdmin && (
-                      <div className="flex justify-end gap-2 pt-3 border-t border-muted/50 mt-1">
-                        <button 
-                          onClick={() => handleOpenModal(comp)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                        >
-                          <Edit className="w-4 h-4" /> Editar
-                        </button>
-                        <button 
-                          onClick={() => handleDelete(comp.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" /> Excluir
-                        </button>
-                      </div>
-                    )}
                   </div>
                 ))}
               </div>

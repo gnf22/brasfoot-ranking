@@ -1,9 +1,9 @@
-import { Menu, Moon, Sun, LogOut } from 'lucide-react';
-import { useTheme } from '../../theme/ThemeProvider';
+import { Menu, LogOut } from 'lucide-react';
+
 import { useAuth } from '../../contexts/AuthContext';
 
 export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
-  const { theme, setTheme } = useTheme();
+
   const { user, signOut } = useAuth();
 
   return (
@@ -17,16 +17,6 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
         </button>
       </div>
       <div className="flex items-center gap-4">
-        <button
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          className="p-2 text-muted-foreground hover:bg-muted rounded-full transition-colors"
-          title="Alternar Tema"
-        >
-          {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-        </button>
-        
-        <div className="h-8 w-px bg-border mx-1" />
-
         <div className="flex items-center gap-3">
           <div className="flex flex-col items-end hidden md:flex">
             <span className="text-sm font-medium leading-none">{user?.displayName || 'Usuário'}</span>

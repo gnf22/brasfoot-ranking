@@ -116,7 +116,7 @@ export function Ranking() {
                         <div className="flex items-center gap-2">
                           {index < 3 && <Trophy className={`w-4 h-4 ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-gray-400' : 'text-amber-600'}`} />}
                           <Link to={`/coaches/${row.coachId}`} className="block hover:opacity-80 transition-opacity leading-tight">
-                            <p className="font-semibold text-primary hover:underline">{row.coach?.nome || 'Desconhecido'}</p>
+                            <p className="font-semibold text-foreground hover:text-primary transition-colors">{row.coach?.nome || 'Desconhecido'}</p>
                             <p className="text-[11px] text-muted-foreground">{row.coach?.nacionalidade}</p>
                           </Link>
                         </div>
@@ -151,7 +151,7 @@ export function Ranking() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-2">
-                          <Link to={`/coaches/${row.coachId}`} className="font-semibold text-base text-primary hover:underline block leading-tight truncate">
+                          <Link to={`/coaches/${row.coachId}`} className="font-semibold text-base text-foreground hover:text-primary transition-colors block leading-tight truncate">
                             {row.coach?.nome || 'Desconhecido'}
                           </Link>
                           <span className="font-bold text-base text-primary whitespace-nowrap">{row.totalPontos} pt</span>

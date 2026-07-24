@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Trophy, X, Plus, Edit, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -37,12 +37,50 @@ export function TeamDetails() {
   const [allTitles, setAllTitles] = useState<{ title: CoachTitle | TeamTitle; competition: Competition; coach?: Coach; season: Season }[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
+
   const [isLoading, setIsLoading] = useState(true);
-  
+
+  // Modal states
   const [isTeamTitleModalOpen, setIsTeamTitleModalOpen] = useState(false);
   const [editingTeamTitle, setEditingTeamTitle] = useState<TeamTitle | undefined>();
-  
   const [hallModalData, setHallModalData] = useState<{ comp: Competition, titles: { title: CoachTitle | TeamTitle; coach?: Coach; season: Season }[] } | null>(null);
+
+  // Drag to scroll for Hall de Títulos
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
+  const [dragMoved, setDragMoved] = useState(false);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    if (!scrollRef.current) return;
+    setIsDragging(true);
+    setDragMoved(false);
+    setStartX(e.pageX - scrollRef.current.offsetLeft);
+    setScrollLeft(scrollRef.current.scrollLeft);
+  };
+
+  const handleMouseLeave = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging || !scrollRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - scrollRef.current.offsetLeft;
+    const walk = (x - startX) * 2;
+    if (Math.abs(walk) > 5) setDragMoved(true);
+    scrollRef.current.scrollLeft = scrollLeft - walk;
+  };
+
+  const handleCardClick = (item: { comp: Competition, list: { title: CoachTitle | TeamTitle; coach?: Coach; season: Season }[] }) => {
+    if (dragMoved) return;
+    setHallModalData({ comp: item.comp, titles: item.list });
+  };
 
   useEffect(() => {
     if (id) {
@@ -221,9 +259,9 @@ export function TeamDetails() {
       >
         <div className="p-8 flex items-center gap-6 bg-black/20 backdrop-blur-sm">
           {team.escudo ? (
-            <img src={team.escudo} alt={team.nome} className="w-24 h-24 object-contain bg-white/10 rounded-full p-2" />
+            <img src={team.escudo} alt={team.nome} className="w-24 h-24 object-contain drop-shadow-lg" />
           ) : (
-            <div className="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center text-3xl font-bold">
+            <div className="w-24 h-24 bg-white/20 rounded-xl flex items-center justify-center text-3xl font-bold shadow-md">
               {team.nome.substring(0, 2).toUpperCase()}
             </div>
           )}
@@ -258,21 +296,28 @@ export function TeamDetails() {
           <h2 className="text-2xl font-bold tracking-tight mb-4 flex items-center gap-2">
             <Trophy className="w-6 h-6 text-yellow-500" /> Hall de Títulos
           </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          <div 
+            ref={scrollRef}
+            onMouseDown={handleMouseDown}
+            onMouseLeave={handleMouseLeave}
+            onMouseUp={handleMouseUp}
+            onMouseMove={handleMouseMove}
+            className="flex gap-4 overflow-x-auto scrollbar-hide cursor-grab active:cursor-grabbing pb-2"
+          >
             {hallItems.map((item, idx) => (
               <div 
                 key={idx} 
-                onClick={() => setHallModalData({ comp: item.comp!, titles: item.list })}
-                className="bg-card border rounded-xl p-4 flex flex-col items-center justify-center gap-3 cursor-pointer hover:bg-accent hover:text-accent-foreground transition-all shadow-sm hover:shadow-md"
+                onClick={() => handleCardClick({ comp: item.comp!, list: item.list })}
+                className="shrink-0 w-36 bg-card border rounded-xl p-4 flex flex-col items-center justify-center gap-3 hover:bg-accent hover:text-accent-foreground transition-all shadow-sm hover:shadow-md"
               >
                 {item.comp?.logoTrofeu ? (
-                  <img src={item.comp.logoTrofeu} alt="Troféu" className="w-16 h-16 object-contain" />
+                  <img src={item.comp.logoTrofeu} alt="Troféu" className="w-16 h-16 object-contain drop-shadow-sm" />
                 ) : (
-                  <Trophy className="w-12 h-12 text-yellow-500" />
+                  <Trophy className="w-12 h-12 text-yellow-500 drop-shadow-sm" />
                 )}
                 <div className="text-center">
-                  <p className="font-bold text-lg leading-tight">{item.list.length}x</p>
-                  <p className="text-xs text-muted-foreground mt-1 px-1">{item.comp?.nome}</p>
+                  <p className="font-bold text-xl leading-tight">{item.list.length}x</p>
+                  <p className="text-xs text-muted-foreground mt-1 px-1 line-clamp-2">{item.comp?.nome}</p>
                 </div>
               </div>
             ))}
@@ -354,50 +399,45 @@ export function TeamDetails() {
                     </div>
 
                     {/* MOBILE CARDS */}
-                    <div className="md:hidden divide-y">
+                    <div className="md:hidden divide-y divide-border">
                       {sd.coaches.map((c, idx) => (
-                        <div key={idx} className="p-4 flex flex-col gap-3">
-                          <div className="flex justify-between items-start">
-                            <Link to={`/coaches/${c.coach.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
-                              {c.coach.nome}
-                            </Link>
-                          </div>
-                          
-                          <div className="grid grid-cols-2 gap-2 text-sm mt-1">
-                            <div>
-                              <span className="text-muted-foreground text-[10px] uppercase tracking-wider block mb-0.5">Jogos</span>
-                              <span className="font-medium text-lg">{c.stats.jogos}</span>
+                        <div key={idx} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
+                          <div className="flex items-center gap-3 overflow-hidden">
+                            <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
+                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                                {c.coach.nome.substring(0, 2).toUpperCase()}
+                              </div>
                             </div>
-                            <div>
-                              <span className="text-muted-foreground text-[10px] uppercase tracking-wider block mb-0.5">V-E-D (%)</span>
-                              <span className="font-medium text-sm">
-                                <span className="text-green-600">{c.stats.vitorias}</span> - 
-                                <span className="text-yellow-600"> {c.stats.empates}</span> - 
-                                <span className="text-red-600"> {c.stats.derrotas}</span>
-                                {c.stats.jogos > 0 && (
-                                  <span className="text-xs text-muted-foreground ml-1">
-                                    ({(((c.stats.vitorias * 3 + c.stats.empates) / (c.stats.jogos * 3)) * 100).toFixed(1)}%)
-                                  </span>
-                                )}
-                              </span>
-                            </div>
-                          </div>
-                          
-                          <div className="mt-1">
-                            <span className="text-muted-foreground text-[10px] uppercase tracking-wider block mb-1.5">Títulos</span>
-                            <div className="flex flex-wrap gap-2">
-                              {c.titles.map((t, tidx) => (
-                                <span key={tidx} className="inline-flex items-center gap-1.5 bg-yellow-100 text-yellow-800 px-2 py-1 rounded-md text-xs font-medium" title={t.competition.nome}>
-                                  {t.competition.logoTrofeu ? (
-                                    <img src={t.competition.logoTrofeu} alt="Troféu" className="w-3.5 h-3.5 object-contain" />
-                                  ) : (
-                                    <Trophy className="w-3 h-3" />
-                                  )}
-                                  <Link to={`/competitions/${t.competition.id}`} className="hover:underline">{t.competition.nome}</Link>
+                            <div className="flex flex-col overflow-hidden pr-2">
+                              <Link to={`/coaches/${c.coach.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
+                                {c.coach.nome}
+                              </Link>
+                              
+                              <div className="flex flex-col mt-0.5">
+                                <span className="text-[10px] text-muted-foreground font-medium">
+                                  {c.stats.jogos} Jogos
                                 </span>
-                              ))}
-                              {c.titles.length === 0 && <span className="text-muted-foreground text-sm">-</span>}
+                                {c.titles.length > 0 && (
+                                  <div className="flex items-center gap-1 mt-1">
+                                    <Trophy className="w-3 h-3 text-yellow-500" />
+                                    <span className="text-[10px] font-bold text-yellow-700">{c.titles.length} Títulos</span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
+                          </div>
+                          
+                          <div className="shrink-0 flex flex-col items-end gap-1 ml-1 border-l pl-2">
+                            <div className="flex gap-1 text-[10px] font-bold">
+                              <span className="text-green-600">{c.stats.vitorias}V</span>
+                              <span className="text-yellow-600">{c.stats.empates}E</span>
+                              <span className="text-red-600">{c.stats.derrotas}D</span>
+                            </div>
+                            {c.stats.jogos > 0 && (
+                              <span className="inline-flex px-1.5 py-0.5 bg-primary/10 text-primary rounded text-[9px] font-bold">
+                                {(((c.stats.vitorias * 3 + c.stats.empates) / (c.stats.jogos * 3)) * 100).toFixed(1)}%
+                              </span>
+                            )}
                           </div>
                         </div>
                       ))}

@@ -411,56 +411,60 @@ export function CoachDetails() {
                 {passagensClubes.map((p) => {
                   const team = teams.find(t => t.id === p.teamId);
                   return (
-                    <div key={p.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
+                    <div key={p.id} className="p-3 flex flex-col gap-3 bg-card hover:bg-accent/50 transition-colors">
                       <div className="flex justify-between items-start">
-                        <div className="flex items-center gap-3">
-                          {team?.escudo ? (
-                            <img src={team.escudo} alt={team.nome} className="w-10 h-10 object-contain" />
-                          ) : (
-                            <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center text-sm font-bold">
-                              {team?.nome?.substring(0,2).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <Link to={`/teams/${team?.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
+                            {team?.escudo ? (
+                              <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
+                            ) : (
+                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                                {team?.nome?.substring(0,2).toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col overflow-hidden pr-2">
+                            <Link to={`/teams/${team?.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
                               {team?.nome || 'Desconhecido'}
                             </Link>
-                            <p className="text-sm text-muted-foreground mt-0.5">
-                              {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                            </p>
+                            <div className="mt-1">
+                              <span className="inline-flex items-center justify-center px-2 py-0.5 bg-muted/50 border text-muted-foreground rounded-md text-[10px] font-semibold tabular-nums">
+                                {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
+                              </span>
+                            </div>
                           </div>
                         </div>
+                        
+                        {isAdmin && (
+                          <div className="flex gap-0.5 shrink-0 ml-1">
+                            <button 
+                              onClick={() => { setEditingTeam(p); setTeamModalFilter('Clube'); setIsTeamModalOpen(true); }}
+                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteTeam(p.id)}
+                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-2 text-sm mt-1">
-                        <div>
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider block">Jogos</span>
-                          <span className="font-medium text-lg">{p.jogos}</span>
+                      <div className="flex items-center gap-4 text-sm pt-2 border-t">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Jogos:</span>
+                          <span className="font-bold text-sm text-foreground">{p.jogos}</span>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider block mb-0.5">Aproveitamento</span>
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Aprov:</span>
+                          <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-bold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
                             {p.aproveitamento}%
                           </span>
                         </div>
                       </div>
-                      
-                      {isAdmin && (
-                        <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
-                          <button 
-                            onClick={() => { setEditingTeam(p); setTeamModalFilter('Clube'); setIsTeamModalOpen(true); }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <Edit className="w-4 h-4" /> Editar
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteTeam(p.id)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" /> Excluir
-                          </button>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -556,56 +560,60 @@ export function CoachDetails() {
                 {passagensSelecoes.map((p) => {
                   const team = teams.find(t => t.id === p.teamId);
                   return (
-                    <div key={p.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
+                    <div key={p.id} className="p-3 flex flex-col gap-3 bg-card hover:bg-accent/50 transition-colors">
                       <div className="flex justify-between items-start">
-                        <div className="flex items-center gap-3">
-                          {team?.escudo ? (
-                            <img src={team.escudo} alt={team.nome} className="w-10 h-10 object-contain" />
-                          ) : (
-                            <div className="w-10 h-10 bg-muted rounded-full flex items-center justify-center text-sm font-bold">
-                              {team?.nome?.substring(0,2).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
-                            <Link to={`/national-teams/${team?.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
+                        <div className="flex items-center gap-3 overflow-hidden">
+                          <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
+                            {team?.escudo ? (
+                              <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
+                            ) : (
+                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                                {team?.nome?.substring(0,2).toUpperCase()}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col overflow-hidden pr-2">
+                            <Link to={`/national-teams/${team?.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
                               {team?.nome || 'Desconhecido'}
                             </Link>
-                            <p className="text-sm text-muted-foreground mt-0.5">
-                              {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                            </p>
+                            <div className="mt-1">
+                              <span className="inline-flex items-center justify-center px-2 py-0.5 bg-muted/50 border text-muted-foreground rounded-md text-[10px] font-semibold tabular-nums">
+                                {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
+                              </span>
+                            </div>
                           </div>
                         </div>
+                        
+                        {isAdmin && (
+                          <div className="flex gap-0.5 shrink-0 ml-1">
+                            <button 
+                              onClick={() => { setEditingTeam(p); setTeamModalFilter('Selecao'); setIsTeamModalOpen(true); }}
+                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteTeam(p.id)}
+                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                       
-                      <div className="grid grid-cols-2 gap-2 text-sm mt-1">
-                        <div>
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider block">Jogos</span>
-                          <span className="font-medium text-lg">{p.jogos}</span>
+                      <div className="flex items-center gap-4 text-sm pt-2 border-t">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Jogos:</span>
+                          <span className="font-bold text-sm text-foreground">{p.jogos}</span>
                         </div>
-                        <div>
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider block mb-0.5">Aproveitamento</span>
-                          <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Aprov:</span>
+                          <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-bold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
                             {p.aproveitamento}%
                           </span>
                         </div>
                       </div>
-                      
-                      {isAdmin && (
-                        <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
-                          <button 
-                            onClick={() => { setEditingTeam(p); setTeamModalFilter('Selecao'); setIsTeamModalOpen(true); }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <Edit className="w-4 h-4" /> Editar
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteTeam(p.id)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" /> Excluir
-                          </button>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -725,49 +733,54 @@ export function CoachDetails() {
                   const team = teams.find(tm => tm.id === t.teamId);
                   const season = seasons.find(s => s.id === t.seasonId);
                   return (
-                    <div key={t.id} className="p-4 flex flex-col gap-3 bg-card hover:bg-muted/30 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div className="flex items-center gap-3">
+                    <div key={t.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
                           {comp?.logoTrofeu ? (
-                            <img src={comp.logoTrofeu} alt="Troféu" className="w-10 h-10 object-contain" />
+                            <img src={comp.logoTrofeu} alt="Troféu" className="w-full h-full object-contain drop-shadow-sm" />
                           ) : (
-                            <Trophy className="w-8 h-8 text-yellow-500" />
+                            <Trophy className="w-5 h-5 text-yellow-500 drop-shadow-sm" />
                           )}
-                          <div>
-                            {comp ? (
-                              <Link to={`/competitions/${comp.id}`} className="font-semibold text-lg text-primary hover:underline block leading-tight">
-                                {comp.nome}
-                              </Link>
-                            ) : (
-                              <span className="font-semibold text-lg leading-tight">Desconhecida</span>
-                            )}
-                            <div className="flex items-center gap-1.5 mt-1">
-                              {team?.escudo ? (
-                                <img src={team.escudo} alt={team.nome} className="w-4 h-4 object-contain" />
-                              ) : null}
-                              <span className="text-sm text-muted-foreground">{team?.nome || 'Desconhecido'}</span>
-                            </div>
+                        </div>
+                        <div className="flex flex-col overflow-hidden pr-2">
+                          {comp ? (
+                            <Link to={`/competitions/${comp.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
+                              {comp.nome}
+                            </Link>
+                          ) : (
+                            <span className="font-semibold text-sm leading-tight text-foreground truncate">Desconhecida</span>
+                          )}
+                          <div className="flex items-center gap-1.5 mt-1">
+                            {team?.escudo ? (
+                              <img src={team.escudo} alt={team.nome} className="w-3.5 h-3.5 object-contain opacity-80" />
+                            ) : null}
+                            <span className="text-xs text-muted-foreground truncate">{team?.nome || 'Desconhecido'}</span>
                           </div>
                         </div>
-                        <span className="font-bold text-lg text-primary shrink-0 ml-2">{season?.anoInicio || '-'}</span>
                       </div>
                       
-                      {isAdmin && (
-                        <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
-                          <button 
-                            onClick={() => { setEditingTitle(t); setIsTitleModalOpen(true); }}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                          >
-                            <Edit className="w-4 h-4" /> Editar
-                          </button>
-                          <button 
-                            onClick={() => handleDeleteTitle(t.id)}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" /> Excluir
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="inline-flex items-center justify-center px-2 py-1 bg-muted/50 border text-muted-foreground rounded-md text-xs font-semibold tabular-nums">
+                          {season?.anoInicio || '-'}
+                        </span>
+                        
+                        {isAdmin && (
+                          <div className="flex gap-0.5 ml-1 border-l pl-2">
+                            <button 
+                              onClick={() => { setEditingTitle(t); setIsTitleModalOpen(true); }}
+                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteTitle(t.id)}
+                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -878,40 +891,49 @@ export function CoachDetails() {
                       const team = teams.find(tm => tm.id === r.teamId);
                       const season = seasons.find(s => s.id === r.seasonId);
                       return (
-                        <div key={r.id} className="p-4 flex flex-col gap-3 hover:bg-muted/30 transition-colors">
-                          <div className="flex justify-between items-start">
-                            <div className="flex items-center gap-3">
+                        <div key={r.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
+                          <div className="flex items-center gap-3 overflow-hidden">
+                            <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
                               {team?.escudo ? (
-                                <img src={team.escudo} alt={team.nome} className="w-10 h-10 object-contain" />
-                              ) : null}
-                              <div>
-                                <p className="font-semibold text-lg leading-tight">{team?.nome || 'Desconhecido'}</p>
-                                {r.competition && (
-                                  <p className="text-sm text-muted-foreground">{r.competition}</p>
-                                )}
-                                {r.observacoes && (
-                                  <p className="text-xs text-muted-foreground italic mt-1">{r.observacoes}</p>
-                                )}
-                              </div>
+                                <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
+                              ) : (
+                                <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
+                                  {team?.nome?.substring(0,2).toUpperCase()}
+                                </div>
+                              )}
                             </div>
-                            <span className="font-bold text-lg text-foreground shrink-0">{season?.anoInicio || '-'}</span>
+                            <div className="flex flex-col overflow-hidden pr-2">
+                              <p className="font-semibold text-sm leading-tight text-foreground truncate">{team?.nome || 'Desconhecido'}</p>
+                              {r.competition && (
+                                <p className="text-[11px] text-muted-foreground truncate">{r.competition}</p>
+                              )}
+                              {r.observacoes && (
+                                <p className="text-[10px] text-muted-foreground italic mt-0.5 truncate">{r.observacoes}</p>
+                              )}
+                            </div>
                           </div>
-                          {isAdmin && (
-                            <div className="flex justify-end gap-2 pt-2 border-t border-muted/50 mt-1">
-                              <button 
-                                onClick={() => { setEditingRelegation(r); setIsRelegationModalOpen(true); }}
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                              >
-                                <Edit className="w-4 h-4" /> Editar
-                              </button>
-                              <button 
-                                onClick={() => handleDeleteRelegation(r.id)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                              >
-                                <Trash2 className="w-4 h-4" /> Excluir
-                              </button>
-                            </div>
-                          )}
+                          
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="inline-flex items-center justify-center px-2 py-1 bg-muted/50 border text-muted-foreground rounded-md text-xs font-semibold tabular-nums">
+                              {season?.anoInicio || '-'}
+                            </span>
+                            {isAdmin && (
+                              <div className="flex gap-0.5 border-l pl-2 ml-1">
+                                <button 
+                                  onClick={() => { setEditingRelegation(r); setIsRelegationModalOpen(true); }}
+                                  className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                                >
+                                  <Edit className="w-4 h-4" />
+                                </button>
+                                <button 
+                                  onClick={() => handleDeleteRelegation(r.id)}
+                                  className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
