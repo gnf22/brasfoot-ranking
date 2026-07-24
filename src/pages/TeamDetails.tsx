@@ -356,7 +356,7 @@ export function TeamDetails() {
                 <AppCard key={sd.season.id}>
                   <div className="p-4 border-b bg-muted/20">
                     <h3 className="font-semibold text-lg flex items-center gap-2">
-                      <Link to={`/seasons/${sd.season.id}`} className="hover:underline text-primary">
+                      <Link to={`/seasons/${sd.season.id}`} className="text-foreground hover:text-primary hover:underline transition-colors">
                         Temporada {sd.season.anoInicio}
                       </Link>
                     </h3>
@@ -377,7 +377,7 @@ export function TeamDetails() {
                           {sd.coaches.map((c, idx) => (
                             <tr key={idx} className="hover:bg-muted/50">
                               <td className="px-4 py-3">
-                                <Link to={`/coaches/${c.coach.id}`} className="font-semibold text-primary hover:underline whitespace-nowrap">
+                                <Link to={`/coaches/${c.coach.id}`} className="font-semibold text-foreground hover:text-primary hover:underline transition-colors whitespace-nowrap">
                                   {c.coach.nome}
                                 </Link>
                               </td>
@@ -465,7 +465,7 @@ export function TeamDetails() {
                             <Trophy className="w-5 h-5 text-yellow-600" />
                           </div>
                           <div>
-                            <p className="font-semibold text-sm text-primary mb-1">Títulos conquistados pela IA</p>
+                            <p className="font-semibold text-sm text-foreground mb-1">Títulos conquistados pela IA</p>
                             <div className="flex flex-wrap gap-2">
                               {sd.aiTitles.map((t, tidx) => (
                                 <span key={tidx} className="inline-flex items-center gap-1.5 bg-yellow-100 text-yellow-800 px-2 py-1 rounded-md text-xs font-medium" title={t.competition.nome}>
@@ -523,13 +523,13 @@ export function TeamDetails() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm">
-                          <Link to={`/competitions/${t.competition.id}`} className="hover:underline text-primary">
+                          <Link to={`/competitions/${t.competition.id}`} className="text-foreground hover:text-primary hover:underline transition-colors">
                             {t.competition.nome}
                           </Link>
                         </p>
                         <p className="text-xs text-muted-foreground">
                           {t.season.anoInicio} - {t.coach ? (
-                            <Link to={`/coaches/${t.coach.id}`} className="hover:underline text-primary">{t.coach.nome}</Link>
+                            <Link to={`/coaches/${t.coach.id}`} className="text-foreground hover:text-primary hover:underline transition-colors">{t.coach.nome}</Link>
                           ) : (
                             <span className="italic">Conquistado pela IA</span>
                           )}
