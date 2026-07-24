@@ -173,10 +173,10 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
     // Adiciona margens laterais na hora de exportar para "engordar" a imagem.
     // Isso melhora a proporção (aspect ratio) para que o WhatsApp não precise
     // cortar o topo e o fundo na miniatura do chat.
-    clone.style.paddingLeft = '60px';
-    clone.style.paddingRight = '60px';
-    clone.style.paddingTop = '40px';
-    clone.style.paddingBottom = '40px';
+    clone.style.paddingLeft = '80px';
+    clone.style.paddingRight = '80px';
+    clone.style.paddingTop = '20px';
+    clone.style.paddingBottom = '20px';
     document.body.appendChild(clone);
 
     try {
@@ -268,7 +268,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="shrink-0 relative w-[320px] sm:w-[360px] pt-6 px-6 pb-6 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 shadow-2xl text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-[360px] sm:w-[380px] pt-5 px-6 pb-5 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 shadow-2xl text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -286,8 +286,8 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
             {coach.nome.substring(0, 2).toUpperCase()}
           </div>
           
-          <div className="text-center mt-3 z-10">
-            <h2 className="text-lg sm:text-xl font-black text-white uppercase tracking-wider text-center leading-tight">
+          <div className="text-center mt-2 z-10 w-full px-2">
+            <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider text-center leading-tight whitespace-nowrap overflow-hidden text-ellipsis">
               {coach.nome}
             </h2>
             <div className="text-yellow-400 font-bold text-[10px] sm:text-xs tracking-widest uppercase mb-2">
