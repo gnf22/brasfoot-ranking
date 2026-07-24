@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Trophy, X, Plus, Edit, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trophy, X, Plus, Edit, Trash2, ArrowDownCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { PageContainer } from '../components/common/PageContainer';
@@ -15,9 +15,10 @@ import {
   teamTitleRepository,
   coachRepository,
   competitionRepository,
-  seasonRepository
+  seasonRepository,
+  coachRelegationRepository
 } from '../repositories';
-import type { Team, CoachTitle, TeamTitle, Coach, Competition, Season } from '../models';
+import type { Team, CoachTitle, TeamTitle, Coach, Competition, Season, CoachRelegation } from '../models';
 
 interface SeasonData {
   season: Season;
@@ -37,10 +38,12 @@ export function NationalTeamDetails() {
   const [team, setTeam] = useState<Team | null>(null);
   const [seasonsData, setSeasonsData] = useState<SeasonData[]>([]);
   const [allTitles, setAllTitles] = useState<{ title: CoachTitle | TeamTitle; competition: Competition; coach?: Coach; season: Season }[]>([]);
+  const [teamRelegations, setTeamRelegations] = useState<{ relegation: CoachRelegation; coach: Coach; season: Season }[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [seasons, setSeasons] = useState<Season[]>([]);
 
   const { data: qTeam, isLoading: qLoadingTeam } = useQuery({ queryKey: ['team', id], queryFn: () => teamRepository.getById(id!), enabled: !!id });
+  const { data: qRelegs = [], isLoading: qLoadingRelegs } = useQuery({ queryKey: ['team-relegations'], queryFn: () => coachRelegationRepository.getAll() });
   const { data: qPassagens = [], isLoading: qLoadingPassagens } = useQuery({ queryKey: ['coach-teams'], queryFn: () => coachTeamRepository.getAll() });
   const { data: qTitles = [], isLoading: qLoadingTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
   const { data: qAiTitles = [], isLoading: qLoadingAiTitles } = useQuery({ queryKey: ['team-ai-titles', id], queryFn: () => teamTitleRepository.getByTeamId(id!), enabled: !!id });
@@ -48,12 +51,13 @@ export function NationalTeamDetails() {
   const { data: qComps = [], isLoading: qLoadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
   const { data: qSeasons = [], isLoading: qLoadingSeasons } = useQuery({ queryKey: ['seasons'], queryFn: () => seasonRepository.getAll() });
 
-  const isLoading = qLoadingTeam || qLoadingPassagens || qLoadingTitles || qLoadingAiTitles || qLoadingCoaches || qLoadingComps || qLoadingSeasons;
+  const isLoading = qLoadingTeam || qLoadingRelegs || qLoadingPassagens || qLoadingTitles || qLoadingAiTitles || qLoadingCoaches || qLoadingComps || qLoadingSeasons;
   
   const [isTeamTitleModalOpen, setIsTeamTitleModalOpen] = useState(false);
   const [editingTeamTitle, setEditingTeamTitle] = useState<TeamTitle | undefined>();
   
   const [hallModalData, setHallModalData] = useState<{ comp: Competition, titles: { title: CoachTitle | TeamTitle; coach?: Coach; season: Season }[] } | null>(null);
+  const [isRelegationsModalOpen, setIsRelegationsModalOpen] = useState(false);
 
   useEffect(() => {
     if (isLoading || !qTeam) return;
@@ -67,9 +71,21 @@ export function NationalTeamDetails() {
     const coaches = qCoaches;
     const comps = qComps;
     const seasonsData = qSeasons;
+    const relegations = qRelegs;
 
     setCompetitions(comps);
     setSeasons(seasonsData);
+
+    const teamRelegationsList = relegations
+      .filter((r: any) => r.teamId === id)
+      .map((r: any) => {
+        const coach = coaches.find((c: any) => c.id === r.coachId);
+        const season = seasonsData.find((s: any) => s.id === r.seasonId);
+        return { relegation: r, coach, season };
+      })
+      .filter((r: any) => r.coach && r.season) as { relegation: CoachRelegation; coach: Coach; season: Season }[];
+    
+    setTeamRelegations(teamRelegationsList.sort((a, b) => b.season.anoInicio - a.season.anoInicio));
 
       // Filtra passagens por este clube
       const teamPassagens = passagens.filter(p => p.teamId === id);
@@ -133,7 +149,7 @@ export function NationalTeamDetails() {
 
       setSeasonsData(Array.from(seasonsMap.values()).sort((a, b) => b.season.anoInicio - a.season.anoInicio));
 
-  }, [isLoading, qTeam, qPassagens, qTitles, qAiTitles, qCoaches, qComps, qSeasons]);
+  }, [isLoading, qTeam, qPassagens, qTitles, qAiTitles, qCoaches, qComps, qSeasons, qRelegs]);
 
   const saveTitleMutation = useMutation({
     mutationFn: async (data: Omit<TeamTitle, 'id'>) => {
@@ -222,6 +238,15 @@ export function NationalTeamDetails() {
                 <Trophy className="w-3.5 h-3.5" />
                 {allTitles.length} {allTitles.length === 1 ? 'Título Oficial' : 'Títulos Oficiais'}
               </span>
+              {teamRelegations.length > 0 && (
+                <button 
+                  onClick={() => setIsRelegationsModalOpen(true)}
+                  className="px-2.5 py-1 rounded-md text-xs font-semibold bg-red-500/20 text-red-100 border border-red-500/30 flex items-center gap-1.5 uppercase tracking-wider hover:bg-red-500/30 transition-colors"
+                >
+                  <ArrowDownCircle className="w-3.5 h-3.5" />
+                  {teamRelegations.length} {teamRelegations.length === 1 ? 'Rebaixamento' : 'Rebaixamentos'}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -553,6 +578,38 @@ export function NationalTeamDetails() {
           onSubmit={handleSaveTeamTitle}
           onCancel={() => setIsTeamTitleModalOpen(false)}
         />
+      </Modal>
+
+      {/* MODAL REBAIXAMENTOS */}
+      <Modal isOpen={isRelegationsModalOpen} onClose={() => setIsRelegationsModalOpen(false)} title={`Rebaixamentos - ${team.nome}`}>
+        <div className="p-1 space-y-4 max-h-[60vh] overflow-y-auto">
+          {teamRelegations.length === 0 ? (
+            <p className="text-muted-foreground text-center py-4">Nenhum rebaixamento encontrado.</p>
+          ) : (
+            <div className="divide-y">
+              {teamRelegations.map((item, idx) => (
+                <div key={idx} className="py-3 flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+                  <div>
+                    <Link to={`/coaches/${item.coach.id}`} className="font-bold text-foreground hover:text-primary transition-colors hover:underline flex items-center gap-2">
+                      {item.coach.nome}
+                    </Link>
+                    {item.relegation.competition && (
+                      <p className="text-sm text-muted-foreground mt-0.5">{item.relegation.competition}</p>
+                    )}
+                    {item.relegation.observacoes && (
+                      <p className="text-xs text-muted-foreground italic mt-0.5">{item.relegation.observacoes}</p>
+                    )}
+                  </div>
+                  <div className="shrink-0">
+                    <span className="inline-flex px-2 py-1 rounded-md bg-muted/50 text-sm font-semibold border tabular-nums">
+                      {item.season.anoInicio}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Modal>
 
     </PageContainer>

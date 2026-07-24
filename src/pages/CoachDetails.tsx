@@ -643,7 +643,7 @@ export function CoachDetails() {
                                 <Trophy className="w-4 h-4 text-yellow-500" />
                               )}
                               {comp ? (
-                                <Link to={`/competitions/${comp.id}`} className="hover:underline text-primary">
+                                <Link to={`/competitions/${comp.id}`} className="hover:underline text-foreground transition-colors">
                                   {comp.nome}
                                 </Link>
                               ) : (
@@ -652,12 +652,12 @@ export function CoachDetails() {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <div className="flex items-center gap-2">
+                            <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-2 hover:underline hover:text-primary transition-colors">
                               {team?.escudo ? (
                                 <img src={team.escudo} alt={team.nome} className="w-4 h-4 object-contain" />
                               ) : null}
                               {team?.nome || 'Desconhecido'}
-                            </div>
+                            </Link>
                           </td>
                           <td className="px-4 py-3 text-center">{season?.anoInicio || '-'}</td>
                           {isAdmin && (
@@ -717,12 +717,12 @@ export function CoachDetails() {
                           ) : (
                             <span className="font-semibold text-sm leading-tight text-foreground truncate">Desconhecida</span>
                           )}
-                          <div className="flex items-center gap-1.5 mt-1">
+                          <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-1.5 mt-1 hover:underline group">
                             {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-3.5 h-3.5 object-contain opacity-80" />
+                              <img src={team.escudo} alt={team.nome} className="w-3.5 h-3.5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
                             ) : null}
-                            <span className="text-xs text-muted-foreground truncate">{team?.nome || 'Desconhecido'}</span>
-                          </div>
+                            <span className="text-xs text-muted-foreground group-hover:text-primary transition-colors truncate">{team?.nome || 'Desconhecido'}</span>
+                          </Link>
                         </div>
                       </div>
                       
@@ -805,12 +805,12 @@ export function CoachDetails() {
                           return (
                             <tr key={r.id} className="hover:bg-muted/50 transition-colors">
                               <td className="px-4 py-3 font-medium">
-                                <div className="flex items-center gap-2">
+                                <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-2 hover:underline hover:text-primary transition-colors">
                                   {team?.escudo ? (
                                     <img src={team.escudo} alt={team.nome} className="w-6 h-6 object-contain" />
                                   ) : null}
                                   {team?.nome || 'Desconhecido'}
-                                </div>
+                                </Link>
                               </td>
                               <td className="px-4 py-3">
                                 <div>
@@ -870,7 +870,7 @@ export function CoachDetails() {
                               )}
                             </div>
                             <div className="flex flex-col overflow-hidden pr-2">
-                              <p className="font-semibold text-sm leading-tight text-foreground truncate">{team?.nome || 'Desconhecido'}</p>
+                              <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="font-semibold text-sm leading-tight text-foreground hover:text-primary hover:underline transition-colors truncate">{team?.nome || 'Desconhecido'}</Link>
                               {r.competition && (
                                 <p className="text-[11px] text-muted-foreground truncate">{r.competition}</p>
                               )}

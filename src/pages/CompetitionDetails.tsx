@@ -80,14 +80,6 @@ export function CompetitionDetails() {
   }, [isLoading, qComp, qCoachTitles, qTeamTitles, qCoaches, qTeams, qSeasons, id]);
 
 
-  if (isLoading) {
-    return <div className="p-8 text-center">Carregando...</div>;
-  }
-
-  if (!competition) {
-    return <div className="p-8 text-center">Competição não encontrada.</div>;
-  }
-
   const saveTitleMutation = useMutation({
     mutationFn: async (data: CompetitionTitleFormData) => {
       if (!id) throw new Error('No id');
@@ -127,6 +119,16 @@ export function CompetitionDetails() {
   const handleSaveTitle = (data: CompetitionTitleFormData) => {
     saveTitleMutation.mutate(data);
   };
+
+  if (isLoading) {
+    return <div className="p-8 text-center">Carregando...</div>;
+  }
+
+  if (!competition) {
+    return <div className="p-8 text-center">Competição não encontrada.</div>;
+  }
+
+
 
   // Resumo estatístico
   const clubTitlesCount = history.reduce((acc, curr) => {
