@@ -268,7 +268,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="shrink-0 relative w-[320px] sm:w-[360px] pt-6 px-6 pb-6 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 rounded-2xl shadow-2xl border border-slate-700 text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-[320px] sm:w-[360px] pt-6 px-6 pb-6 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 shadow-2xl text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
