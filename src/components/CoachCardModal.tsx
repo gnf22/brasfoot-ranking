@@ -268,7 +268,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
         {/* The Card */}
         <div 
           ref={cardRef} 
-          className="shrink-0 relative w-[360px] sm:w-[380px] pt-5 px-6 pb-5 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 shadow-2xl text-white flex flex-col items-center overflow-hidden"
+          className="shrink-0 relative w-[380px] pt-5 px-6 pb-5 bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 shadow-2xl text-white flex flex-col items-center overflow-hidden"
         >
           {/* Subtle background overlay */}
           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
@@ -277,7 +277,7 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           
           {/* Header (Initials) */}
           <div 
-            className="w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center text-2xl sm:text-3xl font-black text-slate-900 border-2 sm:border-4 border-slate-900 mt-2 z-10 shrink-0"
+            className="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-slate-900 border-4 border-slate-900 mt-2 z-10 shrink-0"
             style={{ 
               background: circleColor,
               boxShadow: `0 0 15px ${circleColor}80`
@@ -287,10 +287,10 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           </div>
           
           <div className="text-center mt-2 z-10 w-full px-2">
-            <h2 className="text-xl sm:text-2xl font-black text-white uppercase tracking-wider text-center leading-tight">
+            <h2 className="text-2xl font-black text-white uppercase tracking-wider text-center leading-tight">
               {coach.nome}
             </h2>
-            <div className="text-yellow-400 font-bold text-[10px] sm:text-xs tracking-widest uppercase mb-2">
+            <div className="text-yellow-400 font-bold text-[11px] tracking-widest uppercase mb-2">
               {getCoachRank(totalTitulos, clubes.length, selecoes.length)}
             </div>
           </div>
@@ -301,15 +301,15 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
           {/* Stats Grid */}
           <div className="w-full grid grid-cols-3 gap-2 text-center mt-1 z-10 shrink-0">
             <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-bold">{totalTitulos}</span>
+              <span className="text-xl font-bold">{totalTitulos}</span>
               <span className="text-[9px] uppercase text-slate-400">Títulos</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-bold">{winRate.toFixed(1)}%</span>
+              <span className="text-xl font-bold">{winRate.toFixed(1)}%</span>
               <span className="text-[9px] uppercase text-slate-400">Aproveitamento</span>
             </div>
             <div className="flex flex-col">
-              <span className="text-lg sm:text-xl font-bold">{totalJogos}</span>
+              <span className="text-xl font-bold">{totalJogos}</span>
               <span className="text-[9px] uppercase text-slate-400">Jogos</span>
             </div>
           </div>
@@ -323,11 +323,11 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
               {hallItems.length > 0 ? hallItems.map((item, idx) => (
                 <div key={idx} className="flex flex-col items-center">
                   {item.comp?.logoTrofeu ? (
-                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-6 h-6 sm:w-7 sm:h-7 object-contain drop-shadow-md" />
+                    <img src={item.comp.logoTrofeu} alt="Troféu" className="w-[26px] h-[26px] object-contain drop-shadow-md" />
                   ) : (
-                    <Trophy className="w-6 h-6 sm:w-7 sm:h-7 text-yellow-500 drop-shadow-md" />
+                    <Trophy className="w-[26px] h-[26px] text-yellow-500 drop-shadow-md" />
                   )}
-                  <span className="font-black text-[10px] sm:text-xs mt-0.5">{item.list.length}x</span>
+                  <span className="font-black text-[11px] mt-0.5">{item.list.length}x</span>
                 </div>
               )) : (
                 <p className="text-xs text-slate-400 italic">Nenhum título oficial.</p>
@@ -347,9 +347,9 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-1.5">
                   {clubes.map(clube => (
                     clube.escudo ? (
-                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-5 h-5 sm:w-6 sm:h-6 object-contain drop-shadow-md" title={clube.nome} />
+                       <img key={clube.id} src={clube.escudo} alt={clube.nome} className="w-6 h-6 object-contain drop-shadow-md" title={clube.nome} />
                     ) : (
-                      <div key={clube.id} className="w-5 h-5 sm:w-6 sm:h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
+                      <div key={clube.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={clube.nome}>
                         {clube.nome.substring(0, 2).toUpperCase()}
                       </div>
                     )
@@ -364,9 +364,9 @@ export function CoachCardModal({ isOpen, onClose, coach, passagens, hallItems, t
                 <div className="flex flex-wrap justify-center gap-1.5">
                   {selecoes.map(selecao => (
                     selecao.escudo ? (
-                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-5 h-5 sm:w-6 sm:h-6 object-contain drop-shadow-md" title={selecao.nome} />
+                       <img key={selecao.id} src={selecao.escudo} alt={selecao.nome} className="w-6 h-6 object-contain drop-shadow-md" title={selecao.nome} />
                     ) : (
-                      <div key={selecao.id} className="w-5 h-5 sm:w-6 sm:h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
+                      <div key={selecao.id} className="w-6 h-6 bg-white/10 rounded-full flex items-center justify-center text-[8px] font-bold" title={selecao.nome}>
                         {selecao.nome.substring(0, 2).toUpperCase()}
                       </div>
                     )
