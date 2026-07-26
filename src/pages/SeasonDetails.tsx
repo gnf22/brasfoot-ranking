@@ -93,6 +93,14 @@ export function SeasonDetails() {
     }
 
     for (const sum of summariesMap.values()) {
+      sum.teams.sort((a, b) => {
+        const isASelecao = a.tipo === 'Selecao' || (a.tipo as string) === 'Seleção';
+        const isBSelecao = b.tipo === 'Selecao' || (b.tipo as string) === 'Seleção';
+        if (!isASelecao && isBSelecao) return -1;
+        if (isASelecao && !isBSelecao) return 1;
+        return a.nome.localeCompare(b.nome);
+      });
+
       let pts = 0;
       for (const t of sum.titles) {
         const comp = qComps.find((c: any) => c.id === t.competitionId);
