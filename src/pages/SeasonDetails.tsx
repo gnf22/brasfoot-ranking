@@ -93,18 +93,29 @@ export function SeasonDetails() {
     }
 
     for (const sum of summariesMap.values()) {
-      let pts = (sum.stats.vitorias * 3) + sum.stats.empates;
+      let pts = 0;
       for (const t of sum.titles) {
         const comp = qComps.find((c: any) => c.id === t.competitionId);
         if (comp) {
           const w = qWeights.find((x: any) => x.competitionId === comp.id);
-          if (w) pts += w.pontosTitulo;
+          if (w) pts += w.pontosTitulo || 0;
         }
       }
       sum.pontos = pts;
     }
 
-    setSummaries(Array.from(summariesMap.values()).sort((a, b) => b.pontos - a.pontos));
+    setSummaries(
+      Array.from(summariesMap.values()).sort((a, b) => {
+        if (b.pontos !== a.pontos) return b.pontos - a.pontos;
+        if (b.titles.length !== a.titles.length) return b.titles.length - a.titles.length;
+        const aAprov = a.stats.jogos > 0 ? (a.stats.vitorias * 3 + a.stats.empates) / (a.stats.jogos * 3) : 0;
+        const bAprov = b.stats.jogos > 0 ? (b.stats.vitorias * 3 + b.stats.empates) / (b.stats.jogos * 3) : 0;
+        if (bAprov !== aAprov) return bAprov - aAprov;
+        if (b.stats.vitorias !== a.stats.vitorias) return b.stats.vitorias - a.stats.vitorias;
+        if (b.stats.jogos !== a.stats.jogos) return b.stats.jogos - a.stats.jogos;
+        return a.coach.nome.localeCompare(b.coach.nome);
+      })
+    );
 
   }, [isLoading, qSeason, qPassagens, qTitles, qCoaches, qTeams, qComps, qWeights, id]);
 
