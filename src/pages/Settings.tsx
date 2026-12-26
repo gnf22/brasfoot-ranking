@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Save, Download, Upload } from 'lucide-react';
+import { Save, Download, Upload, RefreshCw } from 'lucide-react';
+import { readRawCollections, rebuildSnapshot, snapshotUpdatedAt } from '../data/snapshot';
 import { db } from '../firebase/config';
 import { writeBatch, doc } from 'firebase/firestore';
 import { toast } from 'react-hot-toast';
@@ -9,13 +10,6 @@ import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { 
   competitionRepository, 
   competitionWeightRepository,
-  coachRepository,
-  teamRepository,
-  seasonRepository,
-  coachTeamRepository,
-  coachTitleRepository,
-  teamTitleRepository,
-  coachRelegationRepository
 } from '../repositories';
 import type { CompetitionWeight } from '../models';
 
@@ -24,6 +18,28 @@ export function Settings() {
 
   const [weights, setWeights] = useState<Record<string, Omit<CompetitionWeight, 'id'>>>({});
   const [isExporting, setIsExporting] = useState(false);
+  const [isRebuilding, setIsRebuilding] = useState(false);
+  const [snapshotAt, setSnapshotAt] = useState<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    snapshotUpdatedAt().then(setSnapshotAt);
+  }, []);
+
+  const handleRebuildSnapshot = async () => {
+    try {
+      setIsRebuilding(true);
+      toast.loading('Atualizando o resumo do site...', { id: 'snapshot' });
+      const info = await rebuildSnapshot();
+      setSnapshotAt(info.updatedAt);
+      queryClient.invalidateQueries();
+      toast.success(`Resumo atualizado: ${info.docs} registros, ${Math.round(info.bytes / 1024)} KB`, { id: 'snapshot' });
+    } catch (error) {
+      console.error('Erro ao atualizar o resumo:', error);
+      toast.error('Erro ao atualizar o resumo do site', { id: 'snapshot' });
+    } finally {
+      setIsRebuilding(false);
+    }
+  };
   const [isImporting, setIsImporting] = useState(false);
 
   const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
@@ -77,27 +93,17 @@ export function Settings() {
       setIsExporting(true);
       toast.loading('Gerando backup, aguarde...', { id: 'backup' });
       
-      const [
-        coaches,
-        teams,
-        competitionsData,
-        seasons,
-        weights,
-        coachTeams,
-        coachTitles,
-        teamTitles,
-        coachRelegations
-      ] = await Promise.all([
-        coachRepository.getAll(),
-        teamRepository.getAll(),
-        competitionRepository.getAll(),
-        seasonRepository.getAll(),
-        competitionWeightRepository.getAll(),
-        coachTeamRepository.getAll(),
-        coachTitleRepository.getAll(),
-        teamTitleRepository.getAll(),
-        coachRelegationRepository.getAll()
-      ]);
+      // Backup sempre direto das coleções, sem passar pelo resumo.
+      const raw = await readRawCollections();
+      const coaches = raw.coaches;
+      const teams = raw.teams;
+      const competitionsData = raw.competitions;
+      const seasons = raw.seasons;
+      const weights = raw.competition_weights;
+      const coachTeams = raw.coach_teams;
+      const coachTitles = raw.coach_titles;
+      const teamTitles = raw.team_titles;
+      const coachRelegations = raw.coach_relegations;
 
       const backupData = {
         timestamp: new Date().toISOString(),
@@ -191,6 +197,13 @@ export function Settings() {
       }
 
       toast.success('Backup importado com sucesso!', { id: 'import' });
+      try {
+        await rebuildSnapshot();
+        setSnapshotAt(new Date().toISOString());
+      } catch (err) {
+        console.error('Erro ao atualizar o resumo:', err);
+        toast.error('Backup importado, mas o resumo do site não foi atualizado. Use "Atualizar resumo do site".');
+      }
       queryClient.invalidateQueries();
     } catch (error) {
       console.error('Erro ao importar backup:', error);
@@ -319,7 +332,26 @@ export function Settings() {
               </label>
             </div>
             
+            <div className="mt-6 pt-6 border-t flex flex-col sm:flex-row sm:items-center gap-4">
+              <button
+                onClick={handleRebuildSnapshot}
+                disabled={isRebuilding || isExporting || isImporting}
+                className="bg-muted text-foreground px-4 py-2 rounded-md font-medium flex items-center justify-center gap-2 hover:bg-muted/80 border transition-colors disabled:opacity-50"
+              >
+                <RefreshCw size={18} className={isRebuilding ? 'animate-spin' : ''} />
+                {isRebuilding ? 'Atualizando...' : 'Atualizar resumo do site'}
+              </button>
+              <p className="text-xs text-muted-foreground">
+                {snapshotAt === undefined
+                  ? 'Verificando o resumo...'
+                  : snapshotAt
+                    ? `Resumo atualizado em ${new Date(snapshotAt).toLocaleString('pt-BR')}. Os visitantes leem só ele (1 leitura por visita).`
+                    : 'O resumo ainda não existe: cada visita lê todas as coleções. Clique para gerar.'}
+              </p>
+            </div>
+
             <p className="text-xs text-muted-foreground mt-3">
+              <strong>Resumo:</strong> é atualizado sozinho a cada alteração feita pelo site. Só é preciso gerar de novo se alguém mexer direto no console do Firebase.<br/>
               <strong>Exportar:</strong> Irá baixar todos os registros do Firestore em um único arquivo JSON.<br/>
               <strong>Importar:</strong> Envia um arquivo JSON de backup para o Firestore. <strong>Isso irá recriar os dados com os IDs originais!</strong>
             </p>
