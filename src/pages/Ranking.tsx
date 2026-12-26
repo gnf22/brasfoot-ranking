@@ -1,63 +1,17 @@
 import { Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Trophy } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { Trophy } from 'lucide-react';
 import { PageContainer, PageHeader } from '../components/common/PageContainer';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
-import { rankingCoachRepository, coachRepository } from '../repositories';
-import { rankingService } from '../services/RankingService';
-import type { Coach } from '../models';
-import { useAuth } from '../contexts/AuthContext';
+import { useRanking } from '../hooks/useRanking';
 
 export function Ranking() {
-  const { isAdmin } = useAuth();
-  const queryClient = useQueryClient();
-
-  const { data: rankingData = [], isLoading: loadingRanking } = useQuery({ queryKey: ['ranking'], queryFn: () => rankingCoachRepository.getAll() });
-  const { data: coaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
-
-  const isLoading = loadingRanking || loadingCoaches;
-
-  const ranking = rankingData.map((r: any) => ({
-    ...r,
-    coach: coaches.find((c: Coach) => c.id === r.coachId)
-  })).sort((a: any, b: any) => b.totalPontos - a.totalPontos);
-
-  const recalculateMutation = useMutation({
-    mutationFn: () => rankingService.recalculateAll(),
-    onSuccess: () => {
-      toast.success('Ranking recalculado com sucesso!');
-      queryClient.invalidateQueries({ queryKey: ['ranking'] });
-    },
-    onError: (error) => {
-      console.error(error);
-      toast.error('Erro ao recalcular o ranking');
-    }
-  });
-
-  const handleRecalculate = () => {
-    if (window.confirm('Recalcular o ranking pode levar alguns segundos. Deseja continuar?')) {
-      recalculateMutation.mutate();
-    }
-  };
+  const { ranking, isLoading } = useRanking();
 
   return (
     <PageContainer>
       <PageHeader 
         title="Ranking Geral" 
         description="Classificação atualizada dos melhores técnicos de futebol."
-        actions={
-          isAdmin ? (
-            <button 
-              onClick={handleRecalculate}
-              disabled={recalculateMutation.isPending || isLoading}
-              className="bg-primary text-primary-foreground px-4 py-2 rounded-md font-medium flex items-center gap-2 hover:bg-primary/90 transition-colors disabled:opacity-50"
-            >
-              <RefreshCw size={18} className={`mr-2 ${recalculateMutation.isPending ? 'animate-spin' : ''}`} />
-              {recalculateMutation.isPending ? 'Recalculando...' : 'Recalcular Ranking'}
-            </button>
-          ) : null
-        }
       />
 
       <AppCard>
@@ -68,7 +22,7 @@ export function Ranking() {
             </div>
           ) : ranking.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              <p>Nenhum dado no ranking. Clique em Recalcular para gerar a pontuação.</p>
+              <p>Nenhum técnico cadastrado ainda.</p>
             </div>
           ) : (
             <>

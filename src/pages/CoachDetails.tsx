@@ -100,7 +100,7 @@ export function CoachDetails() {
     onSuccess: () => {
       toast.success(editingTeam ? 'Passagem atualizada!' : 'Passagem adicionada!');
       setIsTeamModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['coach-teams', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
     },
     onError: () => toast.error('Erro ao salvar passagem')
   });
@@ -109,7 +109,7 @@ export function CoachDetails() {
     mutationFn: (teamId: string) => coachTeamRepository.delete(teamId),
     onSuccess: () => {
       toast.success('Passagem excluída!');
-      queryClient.invalidateQueries({ queryKey: ['coach-teams', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
     },
     onError: () => toast.error('Erro ao excluir passagem')
   });
@@ -129,7 +129,7 @@ export function CoachDetails() {
     onSuccess: () => {
       toast.success(editingTitle ? 'Título atualizado!' : 'Título cadastrado!');
       setIsTitleModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['coach-titles', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-titles'] });
     },
     onError: () => toast.error('Erro ao salvar título')
   });
@@ -138,7 +138,7 @@ export function CoachDetails() {
     mutationFn: (titleId: string) => coachTitleRepository.delete(titleId),
     onSuccess: () => {
       toast.success('Título excluído!');
-      queryClient.invalidateQueries({ queryKey: ['coach-titles', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-titles'] });
     },
     onError: () => toast.error('Erro ao excluir título')
   });
@@ -157,7 +157,8 @@ export function CoachDetails() {
     onSuccess: () => {
       toast.success(editingRelegation ? 'Rebaixamento atualizado!' : 'Rebaixamento cadastrado!');
       setIsRelegationModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['coach-relegations', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-relegations'] });
+      queryClient.invalidateQueries({ queryKey: ['team-relegations'] });
     },
     onError: () => toast.error('Erro ao salvar rebaixamento')
   });
@@ -166,7 +167,8 @@ export function CoachDetails() {
     mutationFn: (relId: string) => coachRelegationRepository.delete(relId),
     onSuccess: () => {
       toast.success('Rebaixamento excluído!');
-      queryClient.invalidateQueries({ queryKey: ['coach-relegations', id] });
+      queryClient.invalidateQueries({ queryKey: ['coach-relegations'] });
+      queryClient.invalidateQueries({ queryKey: ['team-relegations'] });
     },
     onError: () => toast.error('Erro ao excluir rebaixamento')
   });

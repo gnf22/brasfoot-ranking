@@ -1,20 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Users, Shield, Calendar, Medal, TrendingDown, CheckCircle, Target, Flag, Globe, Swords, ShieldAlert, AlertTriangle, Repeat } from 'lucide-react';
-import { 
-  coachRepository, 
-  teamRepository, 
-  competitionRepository, 
-  seasonRepository,
-  rankingCoachRepository,
-  coachRelegationRepository,
-  coachTeamRepository,
-  coachTitleRepository
-} from '../repositories';
+import { useQueryClient } from '@tanstack/react-query';
+import { fetchShared } from '../data/sharedQueries';
+import { rankingService } from '../services/RankingService';
 import type { Coach, RankingCoach, Team } from '../models';
 import { AppCard, AppCardContent } from '../components/common/AppCard';
 
 export function Dashboard() {
+  const queryClient = useQueryClient();
   const [stats, setStats] = useState({
     coaches: 0,
     teams: 0,
@@ -42,16 +36,19 @@ export function Dashboard() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [c, t, competitions, s, rankingData, relegationsData, coachTeams, coachTitles] = await Promise.all([
-          coachRepository.getAll(),
-          teamRepository.getAll(),
-          competitionRepository.getAll(),
-          seasonRepository.getAll(),
-          rankingCoachRepository.getAll(),
-          coachRelegationRepository.getAll(),
-          coachTeamRepository.getAll(),
-          coachTitleRepository.getAll()
+        // Lê pelo cache compartilhado: o Firestore só é consultado na primeira
+        // visita da sessão (ou depois de alguma alteração).
+        const [c, t, competitions, s, weights, relegationsData, coachTeams, coachTitles] = await Promise.all([
+          fetchShared(queryClient, 'coaches'),
+          fetchShared(queryClient, 'teams'),
+          fetchShared(queryClient, 'competitions'),
+          fetchShared(queryClient, 'seasons'),
+          fetchShared(queryClient, 'weights'),
+          fetchShared(queryClient, 'relegations'),
+          fetchShared(queryClient, 'coachTeams'),
+          fetchShared(queryClient, 'coachTitles')
         ]);
+        const rankingData = rankingService.computeAll(c, coachTitles, coachTeams, weights, competitions);
         
         const mergedRanking = rankingData.map(r => ({
           ...r,
@@ -249,7 +246,7 @@ export function Dashboard() {
       }
     }
     loadData();
-  }, []);
+  }, [queryClient]);
 
   const statCards = [
     { label: 'Técnicos', value: stats.coaches, icon: Users, color: 'text-blue-500', bg: 'bg-blue-500/10' },
