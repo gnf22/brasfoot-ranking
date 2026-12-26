@@ -1,0 +1,57 @@
+/* Ranking de técnicos numa competição (estilo da tabela de mockups/ranking.html). Prefixo cr-. */
+.cr-head { background: var(--fm-panel); border: 1px solid var(--fm-line-soft); border-radius: var(--fm-radius); display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-left: 4px solid var(--fm-gold); }
+.cr-head .cr-trophy { width: 52px; height: 52px; display: grid; place-items: center; flex: none; color: var(--fm-gold); }
+.cr-head h1 { font: 600 22px/1.15 var(--fm-num); letter-spacing: .3px; }
+.cr-head .cr-sub { display: flex; gap: 8px; align-items: center; margin-top: 5px; flex-wrap: wrap; }
+.cr-head .cr-sub a:hover { color: var(--fm-accent); }
+.cr-meta { margin-left: auto; display: flex; gap: 22px; }
+.cr-meta div { text-align: right; }
+.cr-meta b { display: block; font: 600 18px/1.1 var(--fm-num); }
+.cr-meta span { font: 600 10px var(--fm-sans); letter-spacing: 1px; text-transform: uppercase; color: var(--fm-text-3); }
+.cr-actions { display: flex; gap: 8px; margin-left: 8px; }
+
+.cr-rk th { padding: 7px 6px; font-size: 10px; letter-spacing: .7px; }
+.cr-rk td { padding: 0 6px; height: 36px; }
+.cr-rk td.cr-pos { padding: 0 0 0 8px; width: 38px; position: relative; }
+.cr-rk tr.cr-t1 td.cr-pos::before, .cr-rk tr.cr-t2 td.cr-pos::before, .cr-rk tr.cr-t3 td.cr-pos::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.cr-rk tr.cr-t1 td.cr-pos::before { background: var(--fm-gold); }
+.cr-rk tr.cr-t2 td.cr-pos::before { background: var(--fm-silver); }
+.cr-rk tr.cr-t3 td.cr-pos::before { background: var(--fm-bronze); }
+.cr-rk .fm-pos.fm-p2 { color: var(--fm-silver); }
+.cr-rk .fm-pos.fm-p3 { color: var(--fm-bronze); }
+.cr-rk .cr-who { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.cr-rk .cr-who a { font-weight: 600; color: var(--fm-text); }
+.cr-rk .cr-who a:hover { color: var(--fm-accent); }
+.cr-rk .cr-who small { display: block; font-size: 11px; color: var(--fm-text-3); line-height: 1.15; }
+.cr-rk tr.cr-zero td { color: var(--fm-text-3); }
+.cr-rk tr.cr-zero .cr-who a { color: var(--fm-text-2); font-weight: 500; }
+.cr-rk td.cr-sort { background: rgba(60,207,110,.06) !important; color: var(--fm-text); font: 700 15px var(--fm-num); }
+.cr-rk th.cr-sort { color: var(--fm-accent); background: #1a2a22; box-shadow: inset 0 -2px 0 var(--fm-accent); }
+.cr-rk .cr-gold { color: var(--fm-gold); }
+.cr-rk .cr-z { color: #3a4452; }
+.cr-yrs { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; padding: 4px 0; }
+.cr-yr { font: 600 10.5px var(--fm-num); padding: 1px 4px; border-radius: 2px; background: var(--fm-panel-2); border: 1px solid var(--fm-line); color: var(--fm-text-2); }
+.cr-yr:hover { color: var(--fm-accent); }
+.cr-clubs { display: flex; gap: 6px; align-items: center; }
+.cr-only-m { display: none; }
+
+@media (max-width: 900px) {
+  .cr-head { flex-wrap: wrap; padding: 10px 12px; gap: 10px; border-left-width: 0; border-top: 3px solid var(--fm-gold); }
+  .cr-head .cr-trophy { width: 44px; height: 44px; }
+  .cr-head .cr-trophy img { width: 44px !important; height: 44px !important; }
+  .cr-head .cr-id { flex: 1; min-width: 0; }
+  .cr-head h1 { font-size: 18px; }
+  .cr-meta { margin-left: 0; width: 100%; gap: 0; border-top: 1px solid var(--fm-line-soft); padding-top: 8px; }
+  .cr-meta div { flex: 1; text-align: center; }
+  .cr-meta div + div { border-left: 1px solid var(--fm-line-soft); }
+  .cr-meta b { font-size: 16px; }
+  .cr-meta span { font-size: 9px; letter-spacing: .8px; }
+  .cr-actions { margin-left: 0; width: 100%; }
+  .cr-actions .fm-btn { flex: 1; justify-content: center; }
+  .cr-hide-m { display: none; }
+  .cr-only-m { display: inline; }
+  .cr-rk td { height: 42px; }
+  .cr-rk td.cr-name { white-space: normal; }
+  .cr-rk .cr-who > div { min-width: 0; }
+  .cr-rk .cr-who a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

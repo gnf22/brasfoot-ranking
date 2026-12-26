@@ -1,25 +1,24 @@
 import { cn } from "../../utils/cn";
+import { usePageCrumbs } from "../../layouts/PageMeta";
 
 export function PageContainer({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <div className={cn("space-y-6 max-w-7xl mx-auto", className)}>
+    <div className={cn("flex flex-col gap-4 w-full", className)}>
       {children}
     </div>
   );
 }
 
-export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
+/** Cabeçalho de página no estilo FM. Também define a trilha da barra superior com o título. */
+export function PageHeader({ title, description, actions, crumbs }: { title: string; description?: string; actions?: React.ReactNode; crumbs?: string[] }) {
+  usePageCrumbs(...(crumbs ?? [title]));
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="fm-page-head">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">{title}</h2>
-        {description && <p className="text-muted-foreground">{description}</p>}
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
       </div>
-      {actions && (
-        <div className="flex items-center gap-2">
-          {actions}
-        </div>
-      )}
+      {actions && <div className="fm-actions">{actions}</div>}
     </div>
   );
 }

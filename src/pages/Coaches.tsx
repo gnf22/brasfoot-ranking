@@ -148,7 +148,7 @@ export function Coaches() {
                         </td>
                         <td className="px-6 py-4">{coach.nacionalidade}</td>
                         <td className="px-6 py-4">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${coach.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                          <span className={`px-2 py-1 rounded text-[11px] font-semibold uppercase tracking-wide ${coach.ativo ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                             {coach.ativo ? 'Ativo' : 'Inativo'}
                           </span>
                         </td>
@@ -157,14 +157,14 @@ export function Coaches() {
                             <div className="flex justify-end gap-2">
                               <button 
                                 onClick={() => handleOpenModal(coach)}
-                                className="p-2 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                                className="p-2 text-blue-600 hover:bg-blue-500/10 rounded-md transition-colors"
                                 title="Editar"
                               >
                                 <Edit className="w-4 h-4" />
                               </button>
                               <button 
                                 onClick={() => handleDelete(coach.id)}
-                                className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                                className="p-2 text-red-600 hover:bg-red-500/10 rounded-md transition-colors"
                                 title="Excluir"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -191,7 +191,7 @@ export function Coaches() {
                         <div className="text-sm font-medium">Nacionalidade</div>
                         <div className="text-sm">{coach.nacionalidade}</div>
                       </div>
-                      <span className={`px-2 py-1 rounded-full text-xs font-medium shrink-0 ml-2 ${coach.ativo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium shrink-0 ml-2 ${coach.ativo ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                         {coach.ativo ? 'Ativo' : 'Inativo'}
                       </span>
                     </div>
@@ -200,13 +200,13 @@ export function Coaches() {
                       <div className="flex justify-end gap-2 mt-2 pt-2 border-t">
                         <button 
                           onClick={() => handleOpenModal(coach)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-500/10 rounded-md transition-colors"
                         >
                           <Edit className="w-4 h-4" /> Editar
                         </button>
                         <button 
                           onClick={() => handleDelete(coach.id)}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-red-600 hover:bg-red-500/10 rounded-md transition-colors"
                         >
                           <Trash2 className="w-4 h-4" /> Excluir
                         </button>

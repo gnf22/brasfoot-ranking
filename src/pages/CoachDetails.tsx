@@ -1,158 +1,291 @@
-import { useState, useRef } from 'react';
+import { useMemo, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Edit, Trash2, Trophy, X, ArrowDownCircle, ListChecks, Share2 } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
-import { PageContainer, PageHeader } from '../components/common/PageContainer';
-import { AppCard, AppCardContent } from '../components/common/AppCard';
 import { Modal } from '../components/common/Modal';
+import { CoachForm } from '../components/forms/CoachForm';
 import { CoachTeamForm } from '../components/forms/CoachTeamForm';
 import { CoachTitleForm } from '../components/forms/CoachTitleForm';
 import { CoachRelegationForm } from '../components/forms/CoachRelegationForm';
 import { CoachCardModal } from '../components/CoachCardModal';
-import { 
-  coachRepository, 
-  coachTeamRepository, 
+import { Crest, Trophy, Rate, Wdl, Panel, Tabs, fmt, initials, aproveitamento, shortTeamName, rateColor } from '../components/fm';
+import { useSiteData } from '../hooks/useSiteData';
+import type { SiteData, RankingRow } from '../hooks/useSiteData';
+import { usePageCrumbs } from '../layouts/PageMeta';
+import {
+  coachRepository,
+  coachTeamRepository,
   coachTitleRepository,
   coachRelegationRepository,
-  teamRepository,
-  competitionRepository,
-  seasonRepository
 } from '../repositories';
-import type { CoachTeam, CoachTitle, CoachRelegation, Competition } from '../models';
+import type { Coach, CoachTeam, CoachTitle, CoachRelegation, Competition, Team } from '../models';
+import './coach-details.css';
+
+/* ---------------- Dados derivados ---------------- */
+
+type TabId = 'geral' | 'carreira' | 'titulos' | 'selecoes';
+const TABS: { id: TabId; label: string }[] = [
+  { id: 'geral', label: 'Visão geral' },
+  { id: 'carreira', label: 'Carreira' },
+  { id: 'titulos', label: 'Títulos' },
+  { id: 'selecoes', label: 'Seleções' },
+];
+
+type Pass = CoachTeam & { team?: Team; ini: number; fim: number; j: number; v: number; e: number; d: number; gp: number; gc: number; aprov: number; nat: boolean };
+type TitleRow = CoachTitle & { team?: Team; comp?: Competition; year: number; w: number };
+type RelRow = CoachRelegation & { team?: Team; year: number };
+
+const num = (x: unknown) => Number(x) || 0;
+const dec = (x: number, n = 1) => Number(x || 0).toFixed(n).replace('.', ',');
+const pct = (a: number, b: number) => (b ? (a / b) * 100 : 0);
+const period = (ini: number, fim: number) => (fim !== ini ? `${ini}–${fim}` : `${ini}`);
+const teamHref = (t?: Team) => (t ? (t.tipo === 'Selecao' ? `/national-teams/${t.id}` : `/teams/${t.id}`) : '#');
+const compName = (c?: Competition) => (c ? c.nomeCurto || c.nome : 'Desconhecida');
+const textOn = (hex?: string) => {
+  const h = (hex || '#333333').replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h.slice(0, 6);
+  const n = parseInt(full, 16);
+  if (Number.isNaN(n)) return '#fff';
+  const l = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
+  return l > 150 ? '#10141a' : '#fff';
+};
+const COMP_ORDER: Record<string, number> = { 'Seleções': 1, Mundial: 2, Continental: 3, Nacional: 4, Copa: 5, Supercopa: 6 };
+
+function buildView(d: SiteData, coachId: string) {
+  const activeYear = d.activeSeason?.anoInicio ?? new Date().getFullYear();
+  const yr = (sid: string) => d.seasonById[sid]?.anoInicio ?? 0;
+
+  const rawPass = d.coachTeams.filter((p) => p.coachId === coachId);
+  const pass: Pass[] = rawPass.map((p) => {
+    const team = d.teamById[p.teamId];
+    const ini = num(p.anoInicio);
+    const fim = p.clubeAtual ? Math.max(ini, num(p.anoFim), activeYear) : num(p.anoFim) || ini;
+    const j = num(p.jogos), v = num(p.vitorias), e = num(p.empates);
+    return { ...p, team, ini, fim, j, v, e, d: num(p.derrotas), gp: num(p.golsMarcados), gc: num(p.golsSofridos), aprov: aproveitamento(v, e, j), nat: team?.tipo === 'Selecao' };
+  });
+  const rawTitles = d.coachTitles.filter((t) => t.coachId === coachId);
+  const titles: TitleRow[] = rawTitles.map((t) => ({ ...t, team: d.teamById[t.teamId], comp: d.compById[t.competitionId], year: yr(t.seasonId), w: d.weightByComp[t.competitionId] || 0 }));
+  const rels: RelRow[] = d.relegations.filter((r) => r.coachId === coachId).map((r) => ({ ...r, team: d.teamById[r.teamId], year: yr(r.seasonId) }));
+
+  const rankIdx = d.ranking.findIndex((r) => r.coachId === coachId);
+  const R: RankingRow | undefined = d.ranking[rankIdx];
+
+  /* Clube do cabeçalho: passagem atual em clube; senão, a passagem de clube mais recente. */
+  const byStart = (a: Pass, b: Pass) => b.ini - a.ini || b.fim - a.fim;
+  const clubs = pass.filter((p) => !p.nat).sort(byStart);
+  const nats = pass.filter((p) => p.nat).sort(byStart);
+  const curClub = clubs.find((p) => p.clubeAtual);
+  const refClub = curClub ?? [...clubs].sort((a, b) => b.fim - a.fim || b.ini - a.ini)[0];
+
+  /* Itens do "hall" (mesma ordenação de antes; usado no card e no modal). */
+  const hallMap: Record<string, CoachTitle[]> = {};
+  rawTitles.forEach((t) => { (hallMap[t.competitionId] = hallMap[t.competitionId] || []).push(t); });
+  const hallItems = Object.entries(hallMap)
+    .map(([cid, list]) => ({ comp: d.compById[cid], list }))
+    .filter((x): x is { comp: Competition; list: CoachTitle[] } => !!x.comp)
+    .sort((a, b) => {
+      const wa = a.comp.nome.toLowerCase().includes('copa do mundo'), wb = b.comp.nome.toLowerCase().includes('copa do mundo');
+      if (wa !== wb) return wa ? -1 : 1;
+      const oa = COMP_ORDER[a.comp.tipo] || 99, ob = COMP_ORDER[b.comp.tipo] || 99;
+      return oa === ob ? a.comp.nome.localeCompare(b.comp.nome) : oa - ob;
+    });
+
+  /* Linha do tempo */
+  const years = [...pass.flatMap((p) => [p.ini, p.fim]), ...titles.map((t) => t.year), ...rels.map((r) => r.year)].filter((y) => y > 0);
+  const timeline = years.length
+    ? (() => {
+        const y0 = Math.min(...years);
+        const y1 = Math.max(...years, pass.length ? activeYear : 0);
+        return { y0, y1, span: y1 - y0 + 1 };
+      })()
+    : null;
+  const tByYear: Record<number, number> = {};
+  titles.forEach((t) => { if (t.year) tByYear[t.year] = (tByYear[t.year] || 0) + 1; });
+
+  /* Estante */
+  const byComp: Record<string, TitleRow[]> = {};
+  titles.forEach((t) => { (byComp[t.competitionId] = byComp[t.competitionId] || []).push(t); });
+  const shelf = Object.entries(byComp)
+    .map(([cid, list]) => ({ cid, comp: d.compById[cid], list, ys: list.map((t) => t.year).sort((a, b) => a - b), w: d.weightByComp[cid] || 0 }))
+    .sort((a, b) => b.w - a.w || b.list.length - a.list.length);
+  const byTipo: Record<string, { n: number; p: number }> = {};
+  titles.forEach((t) => { const k = t.comp?.tipo || 'Outras'; const o = (byTipo[k] = byTipo[k] || { n: 0, p: 0 }); o.n++; o.p += t.w; });
+  const titlePts = titles.reduce((a, t) => a + t.w, 0);
+
+  /* Totais (o ranking já tem; se o técnico não estiver nele, soma aqui) */
+  const sum = (k: 'j' | 'v' | 'e' | 'd' | 'gp' | 'gc') => pass.reduce((a, p) => a + p[k], 0);
+  const tot = {
+    pos: rankIdx + 1,
+    of: d.ranking.length,
+    pts: R?.totalPontos ?? titlePts,
+    titulos: R?.totalTitulos ?? titles.length,
+    j: R?.totalJogos ?? sum('j'),
+    v: R?.totalVitorias ?? sum('v'),
+    e: R?.totalEmpates ?? sum('e'),
+    d: R?.totalDerrotas ?? sum('d'),
+    gp: R?.gp ?? sum('gp'),
+    gc: R?.gc ?? sum('gc'),
+    rebaix: R?.rebaix ?? rels.length,
+  };
+  const aprovTot = aproveitamento(tot.v, tot.e, tot.j);
+
+  /* Números derivados */
+  const jogosPorTime: Record<string, number> = {};
+  pass.forEach((p) => { jogosPorTime[p.teamId] = (jogosPorTime[p.teamId] || 0) + p.j; });
+  const mostT = Object.entries(jogosPorTime).sort((a, b) => b[1] - a[1])[0];
+  const titPorTime: Record<string, number> = {};
+  titles.forEach((t) => { titPorTime[t.teamId] = (titPorTime[t.teamId] || 0) + 1; });
+  const topTitleTeam = Object.entries(titPorTime).sort((a, b) => b[1] - a[1])[0];
+  const best = clubs.filter((p) => p.j >= 30).sort((a, b) => b.aprov - a.aprov)[0];
+  const seasonsWithTitle = Object.keys(tByYear).length;
+
+  /* Títulos e rebaixamentos por temporada */
+  const ev: Record<number, { t: TitleRow[]; r: RelRow[]; seasonId: string }> = {};
+  titles.forEach((t) => { (ev[t.year] = ev[t.year] || { t: [], r: [], seasonId: t.seasonId }).t.push(t); });
+  rels.forEach((r) => { (ev[r.year] = ev[r.year] || { t: [], r: [], seasonId: r.seasonId }).r.push(r); });
+  const events = Object.keys(ev).map(Number).sort((a, b) => b - a).map((y) => ({ y, ...ev[y], t: [...ev[y].t].sort((a, b) => b.w - a.w) }));
+
+  const titlesIn = (p: Pass) => titles.filter((t) => t.teamId === p.teamId && t.year >= p.ini && t.year <= p.fim).length;
+  const relsIn = (p: Pass) => rels.filter((r) => r.teamId === p.teamId && r.year >= p.ini && r.year <= p.fim);
+
+  return {
+    rawPass, pass, titles, rels, clubs, nats, curClub, refClub, hallItems, timeline, tByYear, shelf, byTipo, titlePts,
+    tot, aprovTot, mostT, topTitleTeam, best, seasonsWithTitle, events, titlesIn, relsIn,
+    relsSorted: [...rels].sort((a, b) => b.year - a.year),
+  };
+}
+
+/* ---------------- Peças pequenas ---------------- */
+
+function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+  return (
+    <span className="cd-actions">
+      <button type="button" className="cd-ico" title="Editar" onClick={onEdit}><Pencil /></button>
+      <button type="button" className="cd-ico cd-del" title="Excluir" onClick={onDelete}><Trash2 /></button>
+    </span>
+  );
+}
+
+function AddBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return <button type="button" className="cd-add" onClick={onClick}><Plus />{label}</button>;
+}
+
+function HeadExtra({ children }: { children: ReactNode }) {
+  return <span className="cd-head-extra">{children}</span>;
+}
+
+function AprovCell({ a }: { a: number }) {
+  return (
+    <td className="fm-num">
+      <div className="cd-aprov">
+        <div className="fm-bar"><i style={{ width: `${Math.min(100, a)}%`, background: rateColor(a) }} /></div>
+        <Rate value={a} />
+      </div>
+    </td>
+  );
+}
+
+function SgCell({ n }: { n: number }) {
+  return <td className={`fm-num ${n > 0 ? 'cd-pos-v' : n < 0 ? 'cd-neg-v' : ''}`}>{n > 0 ? '+' : ''}{n}</td>;
+}
+
+/* ---------------- Página ---------------- */
 
 export function CoachDetails() {
   const { id } = useParams<{ id: string }>();
   const { isAdmin } = useAuth();
-  
   const queryClient = useQueryClient();
+  const { data, isLoading } = useSiteData();
+  const coach: Coach | undefined = id && data ? data.coachById[id] : undefined;
+  usePageCrumbs('Técnicos', coach?.nome);
 
-  const { data: coach, isLoading: loadingCoach } = useQuery({ queryKey: ['coach', id], queryFn: () => coachRepository.getById(id!), enabled: !!id });
-  const { data: passagens = [], isLoading: loadingPassagens } = useQuery({ queryKey: ['coach-teams', id], queryFn: () => coachTeamRepository.getByCoachId(id!), enabled: !!id });
-  const { data: titulos = [], isLoading: loadingTitulos } = useQuery({ queryKey: ['coach-titles', id], queryFn: () => coachTitleRepository.getByCoachId(id!), enabled: !!id });
-  const { data: rebaixamentos = [], isLoading: loadingRelegs } = useQuery({ queryKey: ['coach-relegations', id], queryFn: () => coachRelegationRepository.getByCoachId(id!), enabled: !!id });
-  
-  // Reference data for dropdowns
-  const { data: teams = [], isLoading: loadingTeams } = useQuery({ queryKey: ['teams'], queryFn: () => teamRepository.getAll() });
-  const { data: competitions = [], isLoading: loadingComps } = useQuery({ queryKey: ['competitions'], queryFn: () => competitionRepository.getAll() });
-  const { data: seasons = [], isLoading: loadingSeasons } = useQuery({ queryKey: ['seasons'], queryFn: () => seasonRepository.getAll() });
+  const [tab, setTab] = useState<TabId>('geral');
 
-  const isLoading = loadingCoach || loadingPassagens || loadingTitulos || loadingRelegs || loadingTeams || loadingComps || loadingSeasons;
-
-  // Modal states
+  // Modais
+  const [isCoachModalOpen, setIsCoachModalOpen] = useState(false);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
   const [isTitleModalOpen, setIsTitleModalOpen] = useState(false);
   const [isRelegationModalOpen, setIsRelegationModalOpen] = useState(false);
-  const [hallModalData, setHallModalData] = useState<{ comp: Competition, titles: CoachTitle[] } | null>(null);
+  const [hallModalData, setHallModalData] = useState<{ comp: Competition; titles: CoachTitle[] } | null>(null);
   const [isCardModalOpen, setIsCardModalOpen] = useState(false);
-  
+
   const [editingTeam, setEditingTeam] = useState<CoachTeam | undefined>();
   const [editingTitle, setEditingTitle] = useState<CoachTitle | undefined>();
   const [editingRelegation, setEditingRelegation] = useState<CoachRelegation | undefined>();
   const [teamModalFilter, setTeamModalFilter] = useState<'Clube' | 'Selecao' | 'Todos'>('Todos');
 
-  // Drag to scroll for Hall de Títulos
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollLeft, setScrollLeft] = useState(0);
-  const [dragMoved, setDragMoved] = useState(false);
+  // --- Técnico ---
+  const saveCoachMutation = useMutation({
+    mutationFn: async (form: Pick<Coach, 'nome' | 'nacionalidade' | 'ativo'>) => coachRepository.update(id!, form),
+    onSuccess: () => {
+      toast.success('Técnico atualizado com sucesso!');
+      setIsCoachModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['coaches'] });
+      queryClient.invalidateQueries({ queryKey: ['coach'] });
+    },
+    onError: () => toast.error('Erro ao salvar técnico'),
+  });
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!scrollRef.current) return;
-    setIsDragging(true);
-    setDragMoved(false);
-    setStartX(e.pageX - scrollRef.current.offsetLeft);
-    setScrollLeft(scrollRef.current.scrollLeft);
-  };
-
-  const handleMouseLeave = () => {
-    setIsDragging(false);
-  };
-
-  const handleMouseUp = () => {
-    setIsDragging(false);
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !scrollRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - scrollRef.current.offsetLeft;
-    const walk = (x - startX) * 2;
-    if (Math.abs(walk) > 5) setDragMoved(true);
-    scrollRef.current.scrollLeft = scrollLeft - walk;
-  };
-
-  const handleCardClick = (item: { comp: Competition, list: CoachTitle[] }) => {
-    if (dragMoved) return;
-    setHallModalData({ comp: item.comp, titles: item.list });
-  };
-
-
-
-  // --- Handlers para Passagens (CoachTeam) ---
+  // --- Passagens (CoachTeam) ---
   const saveTeamMutation = useMutation({
-    mutationFn: async (data: Omit<CoachTeam, 'id'>) => {
-      if (editingTeam) return coachTeamRepository.update(editingTeam.id, data);
-      return coachTeamRepository.create(data);
+    mutationFn: async (form: Omit<CoachTeam, 'id'>) => {
+      if (editingTeam) return coachTeamRepository.update(editingTeam.id, form);
+      return coachTeamRepository.create(form);
     },
     onSuccess: () => {
       toast.success(editingTeam ? 'Passagem atualizada!' : 'Passagem adicionada!');
       setIsTeamModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
     },
-    onError: () => toast.error('Erro ao salvar passagem')
+    onError: () => toast.error('Erro ao salvar passagem'),
   });
-
   const deleteTeamMutation = useMutation({
     mutationFn: (teamId: string) => coachTeamRepository.delete(teamId),
     onSuccess: () => {
       toast.success('Passagem excluída!');
       queryClient.invalidateQueries({ queryKey: ['coach-teams'] });
     },
-    onError: () => toast.error('Erro ao excluir passagem')
+    onError: () => toast.error('Erro ao excluir passagem'),
   });
-
-  const handleSaveTeam = async (data: Omit<CoachTeam, 'id'>) => saveTeamMutation.mutate(data);
-  const handleDeleteTeam = async (teamId: string) => {
-    if (window.confirm('Tem certeza que deseja excluir esta passagem?')) {
-      deleteTeamMutation.mutate(teamId);
-    }
+  const handleSaveTeam = async (form: Omit<CoachTeam, 'id'>) => saveTeamMutation.mutate(form);
+  const handleDeleteTeam = (teamId: string) => {
+    if (window.confirm('Tem certeza que deseja excluir esta passagem?')) deleteTeamMutation.mutate(teamId);
   };
-  // --- Handlers para Títulos (CoachTitle) ---
+
+  // --- Títulos (CoachTitle) ---
   const saveTitleMutation = useMutation({
-    mutationFn: async (data: Omit<CoachTitle, 'id'>) => {
-      if (editingTitle) return coachTitleRepository.update(editingTitle.id, data);
-      return coachTitleRepository.create(data);
+    mutationFn: async (form: Omit<CoachTitle, 'id'>) => {
+      if (editingTitle) return coachTitleRepository.update(editingTitle.id, form);
+      return coachTitleRepository.create(form);
     },
     onSuccess: () => {
       toast.success(editingTitle ? 'Título atualizado!' : 'Título cadastrado!');
       setIsTitleModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['coach-titles'] });
     },
-    onError: () => toast.error('Erro ao salvar título')
+    onError: () => toast.error('Erro ao salvar título'),
   });
-
   const deleteTitleMutation = useMutation({
     mutationFn: (titleId: string) => coachTitleRepository.delete(titleId),
     onSuccess: () => {
       toast.success('Título excluído!');
       queryClient.invalidateQueries({ queryKey: ['coach-titles'] });
     },
-    onError: () => toast.error('Erro ao excluir título')
+    onError: () => toast.error('Erro ao excluir título'),
   });
+  const handleSaveTitle = async (form: Omit<CoachTitle, 'id'>) => saveTitleMutation.mutate(form);
+  const handleDeleteTitle = (titleId: string) => {
+    if (window.confirm('Tem certeza que deseja excluir este título?')) deleteTitleMutation.mutate(titleId);
+  };
 
-  const handleSaveTitle = async (data: Omit<CoachTitle, 'id'>) => saveTitleMutation.mutate(data);
-  const handleDeleteTitle = async (titleId: string) => {
-    if (window.confirm('Tem certeza que deseja excluir este título?')) {
-      deleteTitleMutation.mutate(titleId);
-    }
-  };   // --- Handlers para Rebaixamentos (CoachRelegation) ---
+  // --- Rebaixamentos (CoachRelegation) ---
   const saveRelegationMutation = useMutation({
-    mutationFn: async (data: Omit<CoachRelegation, 'id'>) => {
-      if (editingRelegation) return coachRelegationRepository.update(editingRelegation.id, data);
-      return coachRelegationRepository.create(data);
+    mutationFn: async (form: Omit<CoachRelegation, 'id'>) => {
+      if (editingRelegation) return coachRelegationRepository.update(editingRelegation.id, form);
+      return coachRelegationRepository.create(form);
     },
     onSuccess: () => {
       toast.success(editingRelegation ? 'Rebaixamento atualizado!' : 'Rebaixamento cadastrado!');
@@ -160,9 +293,8 @@ export function CoachDetails() {
       queryClient.invalidateQueries({ queryKey: ['coach-relegations'] });
       queryClient.invalidateQueries({ queryKey: ['team-relegations'] });
     },
-    onError: () => toast.error('Erro ao salvar rebaixamento')
+    onError: () => toast.error('Erro ao salvar rebaixamento'),
   });
-
   const deleteRelegationMutation = useMutation({
     mutationFn: (relId: string) => coachRelegationRepository.delete(relId),
     onSuccess: () => {
@@ -170,832 +302,544 @@ export function CoachDetails() {
       queryClient.invalidateQueries({ queryKey: ['coach-relegations'] });
       queryClient.invalidateQueries({ queryKey: ['team-relegations'] });
     },
-    onError: () => toast.error('Erro ao excluir rebaixamento')
+    onError: () => toast.error('Erro ao excluir rebaixamento'),
   });
-
-  const handleSaveRelegation = async (data: Omit<CoachRelegation, 'id'>) => saveRelegationMutation.mutate(data);
-  const handleDeleteRelegation = async (relId: string) => {
-    if (window.confirm('Tem certeza que deseja excluir este rebaixamento?')) {
-      deleteRelegationMutation.mutate(relId);
-    }
+  const handleSaveRelegation = async (form: Omit<CoachRelegation, 'id'>) => saveRelegationMutation.mutate(form);
+  const handleDeleteRelegation = (relId: string) => {
+    if (window.confirm('Tem certeza que deseja excluir este rebaixamento?')) deleteRelegationMutation.mutate(relId);
   };
 
+  const v = useMemo(() => (data && id && data.coachById[id] ? buildView(data, id) : null), [data, id]);
+
   if (isLoading) {
-    return <div className="p-8 text-center">Carregando...</div>;
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="fm-skeleton" style={{ minHeight: 190 }} />
+        <div className="fm-skeleton" style={{ minHeight: 140 }} />
+        <div className="fm-skeleton" style={{ minHeight: 320 }} />
+      </div>
+    );
+  }
+  if (!coach || !v || !data) {
+    return <div className="fm-panel cd-empty">Técnico não encontrado.</div>;
   }
 
-  if (!coach) {
-    return <div className="p-8 text-center">Técnico não encontrado.</div>;
-  }
+  const { tot, timeline } = v;
+  const ref = v.refClub;
+  const c1 = ref?.team?.corPrimaria || '#3a4454';
 
-  // Agrupar títulos para o Hall de Títulos
-  const hallDeTitulos = titulos.reduce((acc, t) => {
-    if (!acc[t.competitionId]) acc[t.competitionId] = [];
-    acc[t.competitionId].push(t);
-    return acc;
-  }, {} as Record<string, CoachTitle[]>);
+  /* Abertura dos modais */
+  const openTeam = (p: CoachTeam | undefined, filter: 'Clube' | 'Selecao') => { setEditingTeam(p); setTeamModalFilter(filter); setIsTeamModalOpen(true); };
+  const openTitle = (t?: CoachTitle) => { setEditingTitle(t); setIsTitleModalOpen(true); };
+  const openRel = (r?: CoachRelegation) => { setEditingRelegation(r); setIsRelegationModalOpen(true); };
+  const findTeamPass = (idp: string) => v.rawPass.find((p) => p.id === idp);
+  const findTitle = (idt: string) => data.coachTitles.find((t) => t.id === idt);
+  const findRel = (idr: string) => data.relegations.find((r) => r.id === idr);
 
-  const passagensClubes = passagens.filter(p => {
-    const t = teams.find(t => t.id === p.teamId);
-    return t?.tipo !== 'Selecao';
-  }).sort((a, b) => a.anoInicio - b.anoInicio);
-
-  const passagensSelecoes = passagens.filter(p => {
-    const t = teams.find(t => t.id === p.teamId);
-    return t?.tipo === 'Selecao';
-  }).sort((a, b) => a.anoInicio - b.anoInicio);
-
-  const hallItems = Object.entries(hallDeTitulos).map(([compId, list]) => {
-    const comp = competitions.find(c => c.id === compId);
-    return { comp, list };
-  }).filter(item => item.comp).sort((a, b) => {
-    const isCopaMundoA = a.comp!.nome.toLowerCase().includes('copa do mundo');
-    const isCopaMundoB = b.comp!.nome.toLowerCase().includes('copa do mundo');
-    
-    if (isCopaMundoA && !isCopaMundoB) return -1;
-    if (!isCopaMundoA && isCopaMundoB) return 1;
-
-    const compOrder: Record<string, number> = {
-      'Seleções': 1,
-      'Mundial': 2,
-      'Continental': 3,
-      'Nacional': 4,
-      'Copa': 5,
-      'Supercopa': 6
+  /* ---------- Linha do tempo ---------- */
+  const renderTimeline = () => {
+    if (!timeline) return null;
+    const { y0, y1, span } = timeline;
+    const X = (y: number) => ((y - y0) / span) * 100;
+    const W = (a: number, b: number) => ((b - a + 1) / span) * 100;
+    const mid = (y: number) => X(y) + W(y, y) / 2;
+    const ticks = Array.from({ length: span + 1 }, (_, i) => <i key={i} className="cd-tl-tick" style={{ left: `${(i / span) * 100}%` }} />);
+    const seg = (p: Pass) => {
+      const bg = p.team?.corPrimaria || '#3a4454';
+      const w = W(p.ini, p.fim);
+      return (
+        <Link key={p.id} to={teamHref(p.team)} className="cd-tl-seg" title={`${p.team?.nome ?? ''} · ${period(p.ini, p.fim)}`}
+          style={{ left: `calc(${X(p.ini)}% + 1px)`, width: `calc(${w}% - 2px)`, background: bg, color: textOn(bg) }}>
+          <Crest team={p.team} size={14} />
+          {w > 7 && <span>{shortTeamName(p.team)}</span>}
+        </Link>
+      );
     };
-    const orderA = compOrder[a.comp!.tipo] || 99;
-    const orderB = compOrder[b.comp!.tipo] || 99;
-    
-    if (orderA === orderB) {
-      return a.comp!.nome.localeCompare(b.comp!.nome);
-    }
-    
-    return orderA - orderB;
-  });
-
-  return (
-    <PageContainer>
-      <PageHeader 
-        title={coach.nome} 
-        description={`Detalhes da carreira do técnico ${coach.nacionalidade}`}
-        actions={
-          <div className="flex items-center gap-2">
-            <button 
-              onClick={() => setIsCardModalOpen(true)}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground font-medium rounded-md hover:bg-primary/90 transition-colors"
-            >
-              <Share2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Gerar Card</span>
-            </button>
-            <Link 
-              to="/coaches"
-              className="flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted transition-colors"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Voltar
-            </Link>
+    const axis = Array.from({ length: span }, (_, i) => y0 + i).filter((y) => (y - y0) % 2 === 0 || y === y1);
+    return (
+      <Panel title="Linha do tempo" extra={`${y0} – ${y1} · ${span} temporadas`} flush>
+        <div className="cd-tl-scroll">
+          <div className="cd-tl">
+            <div className="cd-tl-grid">
+              <div className="cd-tl-lab">Clubes</div>
+              <div className="cd-tl-track">{ticks}{v.clubs.map(seg)}</div>
+              <div className="cd-tl-lab">Seleções</div>
+              <div className="cd-tl-track">{ticks}{v.nats.map(seg)}</div>
+              <div className="cd-tl-lab">Títulos</div>
+              <div className="cd-tl-track cd-bare">
+                {ticks}
+                {Object.entries(v.tByYear).map(([y, n]) => (
+                  <span key={y}>
+                    <i className="cd-tl-title" style={{ left: `${mid(+y)}%` }} title={`${y}: ${n} ${n > 1 ? 'títulos' : 'título'}`} />
+                    {n > 1 && <span className="cd-tl-count" style={{ left: `${mid(+y)}%` }}>{n}</span>}
+                  </span>
+                ))}
+                {v.rels.filter((r) => r.year).map((r) => (
+                  <i key={r.id} className="cd-tl-rel" style={{ left: `${mid(r.year)}%` }} title={`Rebaixamento ${r.year}`} />
+                ))}
+              </div>
+              <div />
+              <div className="cd-tl-axis">{axis.map((y) => <span key={y} style={{ left: `${mid(y)}%` }}>{y}</span>)}</div>
+            </div>
+            <div className="cd-tl-legend">
+              <span><i className="cd-t" />Título (número = títulos na temporada)</span>
+              <span><i className="cd-r" />Rebaixamento</span>
+            </div>
           </div>
-        }
-      />
+        </div>
+      </Panel>
+    );
+  };
 
-      {/* HALL DE TÍTULOS */}
-      {hallItems.length > 0 && (
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              <Trophy className="w-6 h-6 text-yellow-500" /> Hall de Títulos
-            </h2>
-            <Link 
-              to={`/coaches/${coach.id}/checklist`}
-              className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 text-primary hover:bg-primary/20 rounded-md text-sm font-medium transition-colors"
-            >
-              <ListChecks className="w-4 h-4" /> 
-              <span className="hidden sm:inline">Checklist de Troféus</span>
-              <span className="sm:hidden">Checklist</span>
-            </Link>
+  /* ---------- Estante de troféus ---------- */
+  const renderShelf = () => (
+    <Panel
+      className="cd-shelf-panel"
+      title="Estante de troféus"
+      flush
+      extra={
+        <HeadExtra>
+          <span className="cd-hide-m">{v.titles.length} títulos · {v.shelf.length} competições · {v.titlePts} pts</span>
+          <Link to={`/coaches/${coach.id}/checklist`} className="cd-link-btn" title="Checklist de troféus"><ListChecks />Checklist</Link>
+          {isAdmin && <AddBtn label="Título" onClick={() => openTitle()} />}
+        </HeadExtra>
+      }
+    >
+      {v.shelf.length === 0 ? (
+        <p className="cd-empty">Nenhum título registrado.</p>
+      ) : (
+        <>
+          <div className="cd-shelf">
+            {v.shelf.map((s) => (
+              <button type="button" key={s.cid} className="cd-trophy" onClick={() => s.comp && setHallModalData({ comp: s.comp, titles: s.list })} title={s.comp?.nome}>
+                <span className="cd-w">{s.w} pt</span>
+                <div className="cd-img"><Trophy comp={s.comp} size={60} /></div>
+                <div className="cd-n"><small>×</small>{s.list.length}</div>
+                <div className="cd-nm">{compName(s.comp)}</div>
+                <div className="cd-yrs">{s.ys.filter(Boolean).join(' · ')}</div>
+              </button>
+            ))}
           </div>
-          <div 
-            ref={scrollRef}
-            onMouseDown={handleMouseDown}
-            onMouseLeave={handleMouseLeave}
-            onMouseUp={handleMouseUp}
-            onMouseMove={handleMouseMove}
-            className="flex overflow-x-auto pb-4 gap-4 snap-x sm:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:pb-0 scrollbar-hide cursor-grab active:cursor-grabbing"
-          >
-            {hallItems.map((item, idx) => (
-              <div 
-                key={idx} 
-                onClick={() => handleCardClick(item as any)}
-                className="bg-card border rounded-xl p-4 flex flex-col items-center justify-center gap-3 cursor-pointer hover:bg-accent hover:text-accent-foreground transition-all shadow-sm hover:shadow-md shrink-0 w-36 sm:w-auto snap-center select-none"
-              >
-                {item.comp?.logoTrofeu ? (
-                  <img src={item.comp.logoTrofeu} alt="Troféu" className="w-16 h-16 object-contain" />
-                ) : (
-                  <Trophy className="w-12 h-12 text-yellow-500" />
-                )}
-                <div className="text-center">
-                  <p className="font-bold text-lg leading-tight">{item.list.length}x</p>
-                  <p className="text-xs text-muted-foreground mt-1 px-1">{item.comp?.nome}</p>
-                </div>
+          <div className="cd-shelf-foot">
+            {Object.entries(v.byTipo).sort((a, b) => b[1].p - a[1].p).map(([k, o]) => (
+              <div key={k}>
+                <div className="fm-label">{k}</div>
+                <div className="cd-v">{o.p} pts<small>{o.n} {o.n > 1 ? 'títulos' : 'título'}</small></div>
+                <div className="fm-bar"><i style={{ width: `${pct(o.p, v.titlePts)}%`, background: 'var(--fm-gold)' }} /></div>
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
+    </Panel>
+  );
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        
-        {/* PASSAGENS (CLUBES) */}
-        <AppCard className="lg:col-start-1 lg:row-start-1">
-          <div className="p-4 border-b flex justify-between items-center bg-muted/20">
-            <h3 className="font-semibold text-lg">Passagens por Clubes</h3>
-            {isAdmin && (
-              <button 
-                onClick={() => {
-                  setEditingTeam(undefined);
-                  setTeamModalFilter('Clube');
-                  setIsTeamModalOpen(true);
-                }}
-                className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium"
-              >
-                <Plus className="w-4 h-4" /> Adicionar
-              </button>
-            )}
+  /* ---------- Números da carreira ---------- */
+  const renderKv = () => {
+    const sg = tot.gp - tot.gc;
+    const mostTeam = v.mostT ? data.teamById[v.mostT[0]] : undefined;
+    const topTeam = v.topTitleTeam ? data.teamById[v.topTitleTeam[0]] : undefined;
+    return (
+      <Panel title="Números da carreira" flush>
+        <div className="cd-kv">
+          <div><div className="fm-label">Gols pró</div><div className="cd-v">{fmt(tot.gp)}<small>{dec(tot.j ? tot.gp / tot.j : 0, 2)} por jogo</small></div></div>
+          <div><div className="fm-label">Gols contra</div><div className="cd-v">{fmt(tot.gc)}<small>{dec(tot.j ? tot.gc / tot.j : 0, 2)} por jogo</small></div></div>
+          <div><div className="fm-label">Saldo de gols</div><div className="cd-v" style={{ color: sg >= 0 ? 'var(--fm-accent)' : 'var(--fm-red)' }}>{sg > 0 ? '+' : ''}{fmt(sg)}</div></div>
+          <div><div className="fm-label">Temporadas com título</div><div className="cd-v">{v.seasonsWithTitle}{timeline && <small>de {timeline.span}</small>}</div></div>
+          <div>
+            <div className="fm-label">Mais jogos por</div>
+            {mostTeam && v.mostT ? (
+              <div className="cd-v fm-cell-team"><Crest team={mostTeam} size={20} /><Link to={teamHref(mostTeam)}>{shortTeamName(mostTeam)}</Link><small>{fmt(v.mostT[1])} J</small></div>
+            ) : <div className="cd-v fm-muted">–</div>}
           </div>
-          <AppCardContent className="p-0">
-              {passagensClubes.length === 0 ? (
-                <p className="p-6 text-center text-muted-foreground">Nenhuma passagem registrada.</p>
-              ) : (
-                <>
-              {/* DESKTOP TABLE */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Clube</th>
-                      <th className="px-4 py-3 font-medium text-center">Período</th>
-                      <th className="px-4 py-3 font-medium text-center">Jogos</th>
-                      <th className="px-4 py-3 font-medium text-center">Aproveitamento</th>
-                      {isAdmin && <th className="px-4 py-3 font-medium text-right">Ações</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {passagensClubes.map((p) => {
-                      const team = teams.find(t => t.id === p.teamId);
-                      return (
-                        <tr key={p.id} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-4 py-3 font-medium flex items-center gap-2">
-                            {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-6 h-6 object-contain" />
-                            ) : (
-                              <div className="w-6 h-6 bg-muted rounded-full flex items-center justify-center text-[10px] font-bold">
-                                {team?.nome?.substring(0,2).toUpperCase()}
-                              </div>
-                            )}
-                            <Link to={`/teams/${team?.id}`} className="hover:underline">{team?.nome || 'Desconhecido'}</Link>
-                          </td>
-                          <td className="px-4 py-3 text-center whitespace-nowrap">
-                            {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                          </td>
-                          <td className="px-4 py-3 text-center">{p.jogos}</td>
-                          <td className="px-4 py-3 text-center">{p.aproveitamento}%</td>
-                          {isAdmin && (
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex justify-end gap-2">
-                                <button 
-                                  onClick={() => { setEditingTeam(p); setTeamModalFilter('Clube'); setIsTeamModalOpen(true); }}
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
-                                  title="Editar"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button 
-                                  onClick={() => handleDeleteTeam(p.id)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded"
-                                  title="Excluir"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                </tbody>
-                </table>
+          <div>
+            <div className="fm-label">Mais títulos por</div>
+            {topTeam && v.topTitleTeam ? (
+              <div className="cd-v fm-cell-team"><Crest team={topTeam} size={20} /><Link to={teamHref(topTeam)}>{shortTeamName(topTeam)}</Link><small>{v.topTitleTeam[1]}</small></div>
+            ) : <div className="cd-v fm-muted">–</div>}
+          </div>
+          {v.best && (
+            <div className="cd-wide">
+              <div className="fm-label">Melhor aproveitamento em clube (mín. 30 jogos)</div>
+              <div className="cd-v fm-cell-team">
+                <Crest team={v.best.team} size={20} />
+                <Link to={teamHref(v.best.team)}>{v.best.team?.nome}</Link>
+                <small>{period(v.best.ini, v.best.fim)} · {v.best.j} J</small>
+                <span style={{ marginLeft: 'auto' }}><Rate value={v.best.aprov} /></span>
               </div>
-
-              {/* MOBILE CARDS */}
-              <div className="md:hidden divide-y">
-                {passagensClubes.map((p) => {
-                  const team = teams.find(t => t.id === p.teamId);
-                  return (
-                    <div key={p.id} className="p-3 flex flex-col gap-3 bg-card hover:bg-accent/50 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
-                            {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
-                            ) : (
-                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
-                                {team?.nome?.substring(0,2).toUpperCase()}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex flex-col overflow-hidden pr-2">
-                            <Link to={`/teams/${team?.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
-                              {team?.nome || 'Desconhecido'}
-                            </Link>
-                            <div className="mt-1">
-                              <span className="inline-flex items-center justify-center px-2 py-0.5 bg-muted/50 border text-muted-foreground rounded-md text-[10px] font-semibold tabular-nums">
-                                {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        
-                        {isAdmin && (
-                          <div className="flex gap-0.5 shrink-0 ml-1">
-                            <button 
-                              onClick={() => { setEditingTeam(p); setTeamModalFilter('Clube'); setIsTeamModalOpen(true); }}
-                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteTeam(p.id)}
-                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-4 text-sm pt-2 border-t">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Jogos:</span>
-                          <span className="font-bold text-sm text-foreground">{p.jogos}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Aprov:</span>
-                          <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-bold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
-                            {p.aproveitamento}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-                </>
-              )}
-          </AppCardContent>
-          </AppCard>
-
-          {/* PASSAGENS (SELEÇÕES) */}
-          <AppCard className="lg:col-start-1 lg:row-start-2">
-            <div className="p-4 border-b flex justify-between items-center bg-muted/20">
-              <h3 className="font-semibold text-lg">Passagens por Seleções</h3>
-              {isAdmin && (
-                <button 
-                  onClick={() => {
-                    setEditingTeam(undefined);
-                    setTeamModalFilter('Selecao');
-                    setIsTeamModalOpen(true);
-                  }}
-                  className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium"
-                >
-                  <Plus className="w-4 h-4" /> Adicionar
-                </button>
-              )}
             </div>
-            <AppCardContent className="p-0">
-              {passagensSelecoes.length === 0 ? (
-                <p className="p-6 text-center text-muted-foreground">Nenhuma passagem registrada.</p>
-              ) : (
-                <>
-              {/* DESKTOP TABLE */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Seleção</th>
-                      <th className="px-4 py-3 font-medium text-center">Período</th>
-                      <th className="px-4 py-3 font-medium text-center">Jogos</th>
-                      <th className="px-4 py-3 font-medium text-center">Aproveitamento</th>
-                      {isAdmin && <th className="px-4 py-3 font-medium text-right">Ações</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {passagensSelecoes.map((p) => {
-                      const team = teams.find(t => t.id === p.teamId);
-                      return (
-                        <tr key={p.id} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-4 py-3 font-medium flex items-center gap-2">
-                            {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-6 h-6 object-contain" />
-                            ) : (
-                              <div className="w-6 h-6 bg-muted rounded-full flex items-center justify-center text-[10px] font-bold">
-                                {team?.nome?.substring(0,2).toUpperCase()}
-                              </div>
-                            )}
-                            <Link to={`/national-teams/${team?.id}`} className="hover:underline">{team?.nome || 'Desconhecido'}</Link>
-                          </td>
-                          <td className="px-4 py-3 text-center whitespace-nowrap">
-                            {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                          </td>
-                          <td className="px-4 py-3 text-center">{p.jogos}</td>
-                          <td className="px-4 py-3 text-center">{p.aproveitamento}%</td>
-                          {isAdmin && (
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex justify-end gap-2">
-                                <button 
-                                  onClick={() => { setEditingTeam(p); setTeamModalFilter('Selecao'); setIsTeamModalOpen(true); }}
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
-                                  title="Editar"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button 
-                                  onClick={() => handleDeleteTeam(p.id)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded"
-                                  title="Excluir"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* MOBILE CARDS */}
-              <div className="md:hidden divide-y">
-                {passagensSelecoes.map((p) => {
-                  const team = teams.find(t => t.id === p.teamId);
-                  return (
-                    <div key={p.id} className="p-3 flex flex-col gap-3 bg-card hover:bg-accent/50 transition-colors">
-                      <div className="flex justify-between items-start">
-                        <div className="flex items-center gap-3 overflow-hidden">
-                          <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
-                            {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
-                            ) : (
-                              <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
-                                {team?.nome?.substring(0,2).toUpperCase()}
-                              </div>
-                            )}
-                          </div>
-                          <div className="flex flex-col overflow-hidden pr-2">
-                            <Link to={`/national-teams/${team?.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
-                              {team?.nome || 'Desconhecido'}
-                            </Link>
-                            <div className="mt-1">
-                              <span className="inline-flex items-center justify-center px-2 py-0.5 bg-muted/50 border text-muted-foreground rounded-md text-[10px] font-semibold tabular-nums">
-                                {p.clubeAtual ? `${p.anoInicio} - Atual` : (p.anoInicio === p.anoFim ? p.anoInicio : `${p.anoInicio} - ${p.anoFim}`)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        
-                        {isAdmin && (
-                          <div className="flex gap-0.5 shrink-0 ml-1">
-                            <button 
-                              onClick={() => { setEditingTeam(p); setTeamModalFilter('Selecao'); setIsTeamModalOpen(true); }}
-                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteTeam(p.id)}
-                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-4 text-sm pt-2 border-t">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Jogos:</span>
-                          <span className="font-bold text-sm text-foreground">{p.jogos}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-muted-foreground text-[10px] uppercase tracking-wider font-medium">Aprov:</span>
-                          <span className={`inline-flex px-1.5 py-0.5 rounded text-xs font-bold ${p.aproveitamento >= 60 ? 'bg-green-100 text-green-700' : p.aproveitamento >= 40 ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}`}>
-                            {p.aproveitamento}%
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-                </>
-              )}
-            </AppCardContent>
-          </AppCard>
-
-        {/* TÍTULOS */}
-        <AppCard className="lg:col-start-2 lg:row-start-1">
-          <div className="p-4 border-b flex justify-between items-center bg-muted/20">
-            <h3 className="font-semibold text-lg">Títulos Conquistados</h3>
-            {isAdmin && (
-              <button 
-                onClick={() => {
-                  setEditingTitle(undefined);
-                  setIsTitleModalOpen(true);
-                }}
-                className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium"
-              >
-                <Plus className="w-4 h-4" /> Adicionar
-              </button>
-            )}
-          </div>
-          <AppCardContent className="p-0">
-            {titulos.length === 0 ? (
-              <p className="p-6 text-center text-muted-foreground">Nenhum título registrado.</p>
-            ) : (
-            <>
-              {/* DESKTOP TABLE */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs uppercase bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Competição</th>
-                      <th className="px-4 py-3 font-medium">Clube</th>
-                      <th className="px-4 py-3 font-medium text-center">Temporada</th>
-                      {isAdmin && <th className="px-4 py-3 font-medium text-right">Ações</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {[...titulos]
-                      .sort((a, b) => {
-                        const seasonA = seasons.find(s => s.id === a.seasonId);
-                        const seasonB = seasons.find(s => s.id === b.seasonId);
-                        return (seasonA?.anoInicio || 0) - (seasonB?.anoInicio || 0);
-                      })
-                      .map((t) => {
-                      const comp = competitions.find(c => c.id === t.competitionId);
-                      const team = teams.find(tm => tm.id === t.teamId);
-                      const season = seasons.find(s => s.id === t.seasonId);
-                      return (
-                        <tr key={t.id} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-4 py-3 font-medium">
-                            <div className="flex items-center gap-2">
-                              {comp?.logoTrofeu ? (
-                                <img src={comp.logoTrofeu} alt="Troféu" className="w-4 h-4 object-contain" />
-                              ) : (
-                                <Trophy className="w-4 h-4 text-yellow-500" />
-                              )}
-                              {comp ? (
-                                <Link to={`/competitions/${comp.id}`} className="hover:underline text-foreground transition-colors">
-                                  {comp.nome}
-                                </Link>
-                              ) : (
-                                'Desconhecida'
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-2 hover:underline hover:text-primary transition-colors">
-                              {team?.escudo ? (
-                                <img src={team.escudo} alt={team.nome} className="w-4 h-4 object-contain" />
-                              ) : null}
-                              {team?.nome || 'Desconhecido'}
-                            </Link>
-                          </td>
-                          <td className="px-4 py-3 text-center">{season?.anoInicio || '-'}</td>
-                          {isAdmin && (
-                            <td className="px-4 py-3 text-right">
-                              <div className="flex justify-end gap-2">
-                                <button 
-                                  onClick={() => { setEditingTitle(t); setIsTitleModalOpen(true); }}
-                                  className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
-                                  title="Editar"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button 
-                                  onClick={() => handleDeleteTitle(t.id)}
-                                  className="p-1.5 text-red-600 hover:bg-red-50 rounded"
-                                  title="Excluir"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                </tbody>
-                </table>
-              </div>
-
-              {/* MOBILE CARDS */}
-              <div className="md:hidden divide-y">
-                {[...titulos]
-                  .sort((a, b) => {
-                    const seasonA = seasons.find(s => s.id === a.seasonId);
-                    const seasonB = seasons.find(s => s.id === b.seasonId);
-                    return (seasonA?.anoInicio || 0) - (seasonB?.anoInicio || 0);
-                  })
-                  .map((t) => {
-                  const comp = competitions.find(c => c.id === t.competitionId);
-                  const team = teams.find(tm => tm.id === t.teamId);
-                  const season = seasons.find(s => s.id === t.seasonId);
-                  return (
-                    <div key={t.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
-                      <div className="flex items-center gap-3 overflow-hidden">
-                        <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
-                          {comp?.logoTrofeu ? (
-                            <img src={comp.logoTrofeu} alt="Troféu" className="w-full h-full object-contain drop-shadow-sm" />
-                          ) : (
-                            <Trophy className="w-5 h-5 text-yellow-500 drop-shadow-sm" />
-                          )}
-                        </div>
-                        <div className="flex flex-col overflow-hidden pr-2">
-                          {comp ? (
-                            <Link to={`/competitions/${comp.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
-                              {comp.nome}
-                            </Link>
-                          ) : (
-                            <span className="font-semibold text-sm leading-tight text-foreground truncate">Desconhecida</span>
-                          )}
-                          <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-1.5 mt-1 hover:underline group">
-                            {team?.escudo ? (
-                              <img src={team.escudo} alt={team.nome} className="w-3.5 h-3.5 object-contain opacity-80 group-hover:opacity-100 transition-opacity" />
-                            ) : null}
-                            <span className="text-xs text-muted-foreground group-hover:text-primary transition-colors truncate">{team?.nome || 'Desconhecido'}</span>
-                          </Link>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="inline-flex items-center justify-center px-2 py-1 bg-muted/50 border text-muted-foreground rounded-md text-xs font-semibold tabular-nums">
-                          {season?.anoInicio || '-'}
-                        </span>
-                        
-                        {isAdmin && (
-                          <div className="flex gap-0.5 ml-1 border-l pl-2">
-                            <button 
-                              onClick={() => { setEditingTitle(t); setIsTitleModalOpen(true); }}
-                              className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDeleteTitle(t.id)}
-                              className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
           )}
-          </AppCardContent>
-        </AppCard>
+        </div>
+      </Panel>
+    );
+  };
 
-        {/* REBAIXAMENTOS */}
-        <AppCard className="lg:col-start-2 lg:row-start-2">
-          <div className="p-4 border-b flex justify-between items-center bg-muted/20">
-            <h3 className="font-semibold text-lg flex items-center gap-2">
-              <ArrowDownCircle className="w-5 h-5 text-red-500" />
-              Rebaixamentos
-            </h3>
-            {isAdmin && (
-              <button 
-                onClick={() => {
-                  setEditingRelegation(undefined);
-                  setIsRelegationModalOpen(true);
-                }}
-                className="text-primary hover:text-primary/80 flex items-center gap-1 text-sm font-medium"
-              >
-                <Plus className="w-4 h-4" /> Adicionar
-              </button>
-            )}
-          </div>
-          <AppCardContent className="p-0">
-            {rebaixamentos.length === 0 ? (
-              <p className="p-6 text-center text-muted-foreground">Nenhum rebaixamento registrado.</p>
-            ) : (
-              <>
-                {/* DESKTOP TABLE */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-sm text-left">
-                    <thead className="text-xs uppercase bg-muted/50 border-b">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Clube</th>
-                        <th className="px-4 py-3 font-medium">Competição</th>
-                        <th className="px-4 py-3 font-medium text-center">Temporada</th>
-                        {isAdmin && <th className="px-4 py-3 font-medium text-right">Ações</th>}
+  /* ---------- Histórico de carreira ---------- */
+  const renderCareer = (groups: ('clubes' | 'selecoes')[]) => {
+    const cols = isAdmin ? 13 : 12;
+    const defs = groups.map((g) => g === 'clubes'
+      ? { key: g, label: 'Clubes', total: 'Total em clubes', list: v.clubs, filter: 'Clube' as const }
+      : { key: g, label: 'Seleções', total: 'Total em seleções', list: v.nats, filter: 'Selecao' as const });
+    const totals = (list: Pass[]) => {
+      const s = (k: 'j' | 'v' | 'e' | 'd' | 'gp' | 'gc') => list.reduce((a, p) => a + p[k], 0);
+      const seas = new Set(list.flatMap((p) => Array.from({ length: Math.max(0, p.fim - p.ini + 1) }, (_, i) => p.ini + i))).size;
+      const t = { j: s('j'), v: s('v'), e: s('e'), d: s('d'), gp: s('gp'), gc: s('gc') };
+      return { ...t, seas, nt: list.reduce((a, p) => a + v.titlesIn(p), 0), aprov: aproveitamento(t.v, t.e, t.j) };
+    };
+    const summary = `${new Set(v.clubs.map((p) => p.teamId)).size} clubes · ${new Set(v.nats.map((p) => p.teamId)).size} seleções`;
+    return (
+      <Panel
+        title="Histórico de carreira"
+        flush
+        extra={
+          <HeadExtra>
+            <span className="cd-hide-m">{summary}</span>
+            {isAdmin && groups.includes('clubes') && <AddBtn label="Clube" onClick={() => openTeam(undefined, 'Clube')} />}
+            {isAdmin && groups.includes('selecoes') && <AddBtn label="Seleção" onClick={() => openTeam(undefined, 'Selecao')} />}
+          </HeadExtra>
+        }
+      >
+        <div className="cd-scroll-x">
+          <table className="fm-table cd-career">
+            <thead>
+              <tr>
+                <th style={{ width: 84 }}>Período</th><th>Equipe</th><th className="fm-num" title="Temporadas">Temp</th>
+                <th className="fm-num">J</th><th className="fm-num">V</th><th className="fm-num">E</th><th className="fm-num">D</th>
+                <th className="fm-num">GP</th><th className="fm-num">GC</th><th className="fm-num">SG</th><th className="fm-num">Tít</th>
+                <th className="fm-num" style={{ width: 130 }}>Aprov.</th>
+                {isAdmin && <th style={{ width: 56 }} />}
+              </tr>
+            </thead>
+            <tbody>
+              {defs.map((g) => {
+                const t = totals(g.list);
+                return [
+                  <tr key={`${g.key}-h`} className="cd-grp"><td colSpan={cols}>{g.label} · {g.list.length} {g.list.length === 1 ? 'passagem' : 'passagens'}</td></tr>,
+                  ...g.list.map((p) => {
+                    const nt = v.titlesIn(p);
+                    return (
+                      <tr key={p.id}>
+                        <td className="cd-yrs">{period(p.ini, p.fim)}</td>
+                        <td className="cd-team">
+                          <div className="fm-cell-team">
+                            <span className="cd-stripe" style={{ background: p.team?.corPrimaria || '#3a4454' }} />
+                            <Crest team={p.team} size={22} />
+                            <Link to={teamHref(p.team)}>{p.team?.nome || 'Desconhecido'}</Link>
+                            {p.clubeAtual && <span className="fm-tag fm-green cd-sm cd-note">Atual</span>}
+                            {v.relsIn(p).map((r) => <span key={r.id} className="fm-tag fm-red cd-sm cd-note">Rebaixado {r.year}</span>)}
+                          </div>
+                        </td>
+                        <td className="fm-num">{p.fim - p.ini + 1}</td>
+                        <td className="fm-num">{fmt(p.j)}</td>
+                        <td className="fm-num" style={{ color: 'var(--fm-accent)' }}>{p.v}</td>
+                        <td className="fm-num">{p.e}</td>
+                        <td className="fm-num" style={{ color: 'var(--fm-red)' }}>{p.d}</td>
+                        <td className="fm-num">{p.gp}</td>
+                        <td className="fm-num">{p.gc}</td>
+                        <SgCell n={p.gp - p.gc} />
+                        <td className="fm-num">{nt ? <span className="cd-trof">{nt}</span> : <span className="cd-zero">–</span>}</td>
+                        <AprovCell a={p.aprov} />
+                        {isAdmin && <td><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y">
-                      {[...rebaixamentos]
-                        .sort((a, b) => {
-                          const seasonA = seasons.find(s => s.id === a.seasonId);
-                          const seasonB = seasons.find(s => s.id === b.seasonId);
-                          return (seasonA?.anoInicio || 0) - (seasonB?.anoInicio || 0);
-                        })
-                        .map((r) => {
-                          const team = teams.find(tm => tm.id === r.teamId);
-                          const season = seasons.find(s => s.id === r.seasonId);
-                          return (
-                            <tr key={r.id} className="hover:bg-muted/50 transition-colors">
-                              <td className="px-4 py-3 font-medium">
-                                <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="flex items-center gap-2 hover:underline hover:text-primary transition-colors">
-                                  {team?.escudo ? (
-                                    <img src={team.escudo} alt={team.nome} className="w-6 h-6 object-contain" />
-                                  ) : null}
-                                  {team?.nome || 'Desconhecido'}
-                                </Link>
-                              </td>
-                              <td className="px-4 py-3">
-                                <div>
-                                  {r.competition && <span className="block">{r.competition}</span>}
-                                  {r.observacoes && <span className="text-xs text-muted-foreground italic block mt-0.5">{r.observacoes}</span>}
-                                </div>
-                              </td>
-                              <td className="px-4 py-3 text-center">{season?.anoInicio || '-'}</td>
-                              {isAdmin && (
-                                <td className="px-4 py-3 text-right">
-                                  <div className="flex justify-end gap-2">
-                                    <button 
-                                      onClick={() => { setEditingRelegation(r); setIsRelegationModalOpen(true); }}
-                                      className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
-                                      title="Editar"
-                                    >
-                                      <Edit className="w-4 h-4" />
-                                    </button>
-                                    <button 
-                                      onClick={() => handleDeleteRelegation(r.id)}
-                                      className="p-1.5 text-red-600 hover:bg-red-50 rounded"
-                                      title="Excluir"
-                                    >
-                                      <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                                </td>
-                              )}
-                            </tr>
-                          );
-                        })}
-                    </tbody>
-                  </table>
-                </div>
+                    );
+                  }),
+                  g.list.length === 0
+                    ? <tr key={`${g.key}-e`}><td colSpan={cols} className="fm-muted">Nenhuma passagem registrada.</td></tr>
+                    : (
+                      <tr key={`${g.key}-t`} className="cd-tot">
+                        <td /><td>{g.total}</td><td className="fm-num">{t.seas}</td><td className="fm-num">{fmt(t.j)}</td>
+                        <td className="fm-num">{t.v}</td><td className="fm-num">{t.e}</td><td className="fm-num">{t.d}</td>
+                        <td className="fm-num">{t.gp}</td><td className="fm-num">{t.gc}</td><SgCell n={t.gp - t.gc} />
+                        <td className="fm-num"><span className="cd-trof">{t.nt}</span></td>
+                        <AprovCell a={t.aprov} />
+                        {isAdmin && <td />}
+                      </tr>
+                    ),
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
 
-                {/* MOBILE CARDS */}
-                <div className="md:hidden divide-y">
-                  {[...rebaixamentos]
-                    .sort((a, b) => {
-                      const seasonA = seasons.find(s => s.id === a.seasonId);
-                      const seasonB = seasons.find(s => s.id === b.seasonId);
-                      return (seasonA?.anoInicio || 0) - (seasonB?.anoInicio || 0);
-                    })
-                    .map((r) => {
-                      const team = teams.find(tm => tm.id === r.teamId);
-                      const season = seasons.find(s => s.id === r.seasonId);
-                      return (
-                        <div key={r.id} className="p-3 flex justify-between items-center bg-card hover:bg-accent/50 transition-colors">
-                          <div className="flex items-center gap-3 overflow-hidden">
-                            <div className="w-10 h-10 shrink-0 bg-muted/30 border rounded-xl flex items-center justify-center p-1.5">
-                              {team?.escudo ? (
-                                <img src={team.escudo} alt={team.nome} className="w-full h-full object-contain drop-shadow-sm" />
-                              ) : (
-                                <div className="w-full h-full bg-muted rounded-full flex items-center justify-center text-xs font-bold shadow-sm">
-                                  {team?.nome?.substring(0,2).toUpperCase()}
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex flex-col overflow-hidden pr-2">
-                              <Link to={team?.tipo === 'Selecao' ? `/national-teams/${team?.id}` : `/teams/${team?.id}`} className="font-semibold text-sm leading-tight text-foreground hover:text-primary hover:underline transition-colors truncate">{team?.nome || 'Desconhecido'}</Link>
-                              {r.competition && (
-                                <p className="text-[11px] text-muted-foreground truncate">{r.competition}</p>
-                              )}
-                              {r.observacoes && (
-                                <p className="text-[10px] text-muted-foreground italic mt-0.5 truncate">{r.observacoes}</p>
-                              )}
-                            </div>
-                          </div>
-                          
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="inline-flex items-center justify-center px-2 py-1 bg-muted/50 border text-muted-foreground rounded-md text-xs font-semibold tabular-nums">
-                              {season?.anoInicio || '-'}
-                            </span>
-                            {isAdmin && (
-                              <div className="flex gap-0.5 border-l pl-2 ml-1">
-                                <button 
-                                  onClick={() => { setEditingRelegation(r); setIsRelegationModalOpen(true); }}
-                                  className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                                >
-                                  <Edit className="w-4 h-4" />
-                                </button>
-                                <button 
-                                  onClick={() => handleDeleteRelegation(r.id)}
-                                  className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                </div>
-              </>
-            )}
-          </AppCardContent>
-        </AppCard>
-
-      </div>
-
-      {/* MODAL HALL DE TÍTULOS DETALHES */}
-      {hallModalData && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-          <div className="bg-card w-full max-w-lg rounded-t-2xl sm:rounded-xl shadow-2xl border-t sm:border overflow-hidden max-h-[85vh] sm:max-h-[80vh] flex flex-col relative animate-in slide-in-from-bottom-8 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-200">
-            
-            {/* Mobile handle */}
-            <div className="w-full flex justify-center pt-3 pb-1 sm:hidden absolute top-0 left-0 z-10">
-              <div className="w-12 h-1.5 bg-muted-foreground/20 rounded-full" />
-            </div>
-
-            <div className="px-5 pt-8 pb-5 sm:p-6 sm:pt-6 border-b flex justify-between items-start sm:items-center bg-muted/10 shrink-0 relative">
-              <div className="flex items-center gap-4 flex-1">
-                {hallModalData.comp.logoTrofeu ? (
-                  <img src={hallModalData.comp.logoTrofeu} alt="Troféu" className="w-12 h-12 sm:w-14 sm:h-14 object-contain drop-shadow-md" />
-                ) : (
-                  <Trophy className="w-10 h-10 text-yellow-500 drop-shadow-md" />
-                )}
-                <div className="flex-1 pr-2">
-                  <h2 className="text-lg sm:text-xl font-bold leading-tight text-foreground">{hallModalData.comp.nome}</h2>
-                  <p className="text-sm font-medium text-muted-foreground mt-1">{hallModalData.titles.length} conquista(s)</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setHallModalData(null)}
-                className="p-2 -mr-2 sm:mr-0 hover:bg-muted rounded-full transition-colors text-muted-foreground hover:text-foreground shrink-0"
-                title="Fechar"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-0 overflow-y-auto flex-1 pb-6 sm:pb-0">
-              <div className="divide-y divide-border/50">
-                {hallModalData.titles.map((t, idx) => {
-                  const team = teams.find(tm => tm.id === t.teamId);
-                  const season = seasons.find(s => s.id === t.seasonId);
+        {/* lista compacta para celular */}
+        <div className="cd-career-m">
+          {defs.map((g) => {
+            const t = totals(g.list);
+            return (
+              <div key={g.key}>
+                <div className="cd-cm-grp">{g.label} · {g.list.length} {g.list.length === 1 ? 'passagem' : 'passagens'}</div>
+                {g.list.length === 0 && <p className="cd-empty">Nenhuma passagem registrada.</p>}
+                {g.list.map((p) => {
+                  const nt = v.titlesIn(p);
                   return (
-                    <div key={idx} className="px-5 py-4 sm:p-4 flex items-center justify-between hover:bg-muted/30 transition-colors">
-                      <div className="flex items-center gap-4">
-                        {team?.escudo ? (
-                          <img src={team.escudo} alt={team.nome} className="w-10 h-10 sm:w-9 sm:h-9 object-contain drop-shadow-sm" />
-                        ) : (
-                          <div className="w-10 h-10 sm:w-9 sm:h-9 bg-muted rounded-full flex items-center justify-center text-xs font-bold border shadow-sm">
-                            {team?.nome?.substring(0,2).toUpperCase()}
-                          </div>
-                        )}
-                        <div>
-                          <p className="font-semibold text-base sm:text-sm text-foreground leading-tight">{team?.nome}</p>
-                          <p className="text-xs font-medium text-muted-foreground mt-0.5">Temporada {season?.descricao}</p>
-                        </div>
+                    <div key={p.id} className="cd-cm-row" style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}>
+                      <div className="cd-cm-l1">
+                        <span className="cd-yrs">{period(p.ini, p.fim)}</span>
+                        <Crest team={p.team} size={20} />
+                        <Link to={teamHref(p.team)} className="cd-nm">{p.team?.nome || 'Desconhecido'}</Link>
+                        <Rate value={p.aprov} />
                       </div>
-                      <div className="font-bold text-xl sm:text-lg text-primary ml-4 shrink-0">
-                        {season?.anoInicio}
+                      <div className="cd-cm-l2">
+                        <span><b>{fmt(p.j)}</b> J</span>
+                        <Wdl v={p.v} e={p.e} d={p.d} />
+                        <span>{p.gp}:{p.gc}</span>
+                        {nt > 0 && <span className="cd-trof">{nt} tít.</span>}
+                        {p.clubeAtual && <span className="fm-tag fm-green cd-sm">Atual</span>}
+                        {v.relsIn(p).map((r) => <span key={r.id} className="fm-tag fm-red cd-sm">Rebaixado {r.year}</span>)}
+                        {isAdmin && <RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} />}
                       </div>
                     </div>
                   );
                 })}
+                {g.list.length > 0 && (
+                  <div className="cd-cm-row cd-tot" style={{ '--c': 'transparent' } as CSSProperties}>
+                    <div className="cd-cm-l1"><span className="cd-yrs" /><span className="cd-nm">{g.total}</span><Rate value={t.aprov} /></div>
+                    <div className="cd-cm-l2">
+                      <span><b>{fmt(t.j)}</b> J</span>
+                      <Wdl v={t.v} e={t.e} d={t.d} />
+                      <span>{t.gp}:{t.gc}</span>
+                      {t.nt > 0 && <span className="cd-trof">{t.nt} tít.</span>}
+                    </div>
+                  </div>
+                )}
               </div>
+            );
+          })}
+        </div>
+      </Panel>
+    );
+  };
+
+  /* ---------- Títulos e rebaixamentos por temporada ---------- */
+  const renderBySeason = () => (
+    <Panel
+      title="Títulos e rebaixamentos por temporada"
+      flush
+      extra={
+        <HeadExtra>
+          <span className="cd-hide-m">{v.seasonsWithTitle} temporadas</span>
+          {isAdmin && <AddBtn label="Título" onClick={() => openTitle()} />}
+        </HeadExtra>
+      }
+    >
+      {v.events.length === 0 ? (
+        <p className="cd-empty">Nenhum título ou rebaixamento registrado.</p>
+      ) : (
+        <ul className="cd-seasons">
+          {v.events.map((e) => (
+            <li key={e.y}>
+              {e.seasonId && data.seasonById[e.seasonId]
+                ? <Link to={`/seasons/${e.seasonId}`} className="cd-yr">{e.y || '–'}</Link>
+                : <div className="cd-yr">{e.y || '–'}</div>}
+              <div className="cd-items">
+                {e.t.map((t) => (
+                  <div key={t.id} className="cd-it">
+                    <span className="cd-lg"><Trophy comp={t.comp} size={16} /></span>
+                    {t.comp ? <Link to={`/competitions/${t.comp.id}`}>{compName(t.comp)}</Link> : <span>Desconhecida</span>}
+                    <Link to={teamHref(t.team)} className="cd-c" title={t.team?.nome}><Crest team={t.team} size={16} /></Link>
+                    <span className="cd-pt">+{t.w}</span>
+                    {isAdmin && <RowActions onEdit={() => openTitle(findTitle(t.id))} onDelete={() => handleDeleteTitle(t.id)} />}
+                  </div>
+                ))}
+                {e.r.map((r) => (
+                  <div key={r.id} className="cd-it cd-rel">
+                    <ArrowDown size={16} strokeWidth={1.8} />
+                    <span>Rebaixado{r.competition ? ` · ${r.competition}` : ''}</span>
+                    <Link to={teamHref(r.team)} className="cd-c" title={r.team?.nome}><Crest team={r.team} size={16} /></Link>
+                    <span className="cd-pt" />
+                    {isAdmin && <RowActions onEdit={() => openRel(findRel(r.id))} onDelete={() => handleDeleteRelegation(r.id)} />}
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+
+  /* ---------- Rebaixamentos ---------- */
+  const renderRels = () => (
+    <Panel
+      title="Rebaixamentos"
+      flush
+      extra={
+        <HeadExtra>
+          <span>{v.rels.length ? `${v.rels.length} em ${v.pass.length} passagens` : 'Nenhum'}</span>
+          {isAdmin && <AddBtn label="Adicionar" onClick={() => openRel()} />}
+        </HeadExtra>
+      }
+    >
+      {v.rels.length > 0 && (
+        <div className="cd-scroll-x">
+          <table className="fm-table cd-rels">
+            <thead><tr><th>Temp.</th><th>Clube</th><th>Competição</th>{isAdmin && <th style={{ width: 56 }} />}</tr></thead>
+            <tbody>
+              {v.relsSorted.map((r) => (
+                <tr key={r.id} className="cd-rel-row">
+                  <td className="fm-num" style={{ textAlign: 'left', color: 'var(--fm-red)', paddingLeft: 14 }}>
+                    {data.seasonById[r.seasonId] ? <Link to={`/seasons/${r.seasonId}`}>{r.year}</Link> : '–'}
+                  </td>
+                  <td><div className="fm-cell-team"><Crest team={r.team} size={20} /><Link to={teamHref(r.team)}>{shortTeamName(r.team) || 'Desconhecido'}</Link></div></td>
+                  <td className="fm-muted">
+                    {r.competition || '–'}
+                    {r.observacoes && <span className="cd-obs">{r.observacoes}</span>}
+                  </td>
+                  {isAdmin && <td><RowActions onEdit={() => openRel(findRel(r.id))} onDelete={() => handleDeleteRelegation(r.id)} /></td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* ---------- Cabeçalho de perfil ---------- */}
+      <section className="cd-profile">
+        <div className="cd-band" style={{ background: c1 }} />
+        <div className="cd-main" style={{ background: `color-mix(in srgb, ${c1} 9%, var(--fm-panel))` }}>
+          <div className="cd-avatar" style={{ borderColor: c1 }}>{initials(coach.nome)}</div>
+          <div className="cd-who">
+            <h1>{coach.nome}</h1>
+            <div className="cd-meta">
+              <span>{coach.nacionalidade}</span>
+              {ref && (
+                <>
+                  <span className="cd-sep" />
+                  <span className="cd-club">
+                    <Crest team={ref.team} size={20} />
+                    <span>
+                      {ref.clubeAtual ? 'Clube atual' : 'Último clube'}: <Link to={teamHref(ref.team)}><b>{ref.team?.nome || 'Desconhecido'}</b></Link>{' '}
+                      <span className="fm-muted">· {ref.clubeAtual ? `${ref.ini}–atual` : period(ref.ini, ref.fim)}</span>
+                    </span>
+                  </span>
+                </>
+              )}
+              <span className="cd-sep" />
+              {coach.ativo ? <span className="fm-tag fm-green">Ativo</span> : <span className="fm-tag">Inativo</span>}
+              {!v.curClub && <span className="fm-tag">Sem clube</span>}
+            </div>
+          </div>
+          <div className="cd-head-actions">
+            {isAdmin && (
+              <button type="button" className="fm-btn" onClick={() => setIsCoachModalOpen(true)}><Pencil />Editar</button>
+            )}
+            <button type="button" className="fm-btn fm-primary" onClick={() => setIsCardModalOpen(true)}><IdCard />Gerar card</button>
+          </div>
+        </div>
+        <div className="cd-stats">
+          <div className="cd-pstat">
+            <div className="fm-label">Ranking</div>
+            <div className={`cd-v ${tot.pos > 0 && tot.pos <= 3 ? 'cd-gold' : ''}`}>{tot.pos > 0 ? `${tot.pos}º` : '–'}<small>/ {tot.of}</small></div>
+          </div>
+          <div className="cd-pstat"><div className="fm-label">Pontos</div><div className="cd-v">{fmt(tot.pts)}</div></div>
+          <div className="cd-pstat"><div className="fm-label">Títulos</div><div className="cd-v">{tot.titulos}</div></div>
+          <div className="cd-pstat"><div className="fm-label">Jogos</div><div className="cd-v">{fmt(tot.j)}</div></div>
+          <div className="cd-pstat"><div className="fm-label">Aproveitamento</div><div className="cd-v"><Rate value={v.aprovTot} /></div></div>
+          <div className="cd-pstat"><div className="fm-label">Rebaixamentos</div><div className="cd-v" style={{ color: tot.rebaix ? 'var(--fm-red)' : 'inherit' }}>{tot.rebaix}</div></div>
+          <div className="cd-pstat cd-wdl">
+            <div className="fm-label">Vitórias · Empates · Derrotas</div>
+            <div className="cd-row">
+              <span style={{ color: 'var(--fm-accent)' }}>{fmt(tot.v)}<small>V</small></span>
+              <span style={{ color: 'var(--fm-text-2)' }}>{fmt(tot.e)}<small>E</small></span>
+              <span style={{ color: 'var(--fm-red)' }}>{fmt(tot.d)}<small>D</small></span>
+            </div>
+            <div className="fm-bar">
+              <i style={{ width: `${pct(tot.v, tot.j)}%`, background: 'var(--fm-accent)' }} />
+              <i style={{ width: `${pct(tot.e, tot.j)}%`, background: '#5b6677' }} />
+              <i style={{ width: `${pct(tot.d, tot.j)}%`, background: 'var(--fm-red)' }} />
+            </div>
+            <div className="cd-pct"><span>{dec(pct(tot.v, tot.j))}%</span><span>{dec(pct(tot.e, tot.j))}%</span><span>{dec(pct(tot.d, tot.j))}%</span></div>
+          </div>
+        </div>
+      </section>
+
+      <Tabs tabs={TABS} value={tab} onChange={setTab} />
+
+      {tab === 'geral' && (
+        <>
+          {renderTimeline()}
+          <div className="cd-cols">
+            {renderShelf()}
+            {renderKv()}
+          </div>
+          {renderCareer(['clubes', 'selecoes'])}
+          <div className="cd-cols cd-top">
+            {renderBySeason()}
+            {renderRels()}
+          </div>
+        </>
+      )}
+      {tab === 'carreira' && (
+        <div className="cd-full">
+          {renderTimeline()}
+          {renderCareer(['clubes', 'selecoes'])}
+          {renderRels()}
+        </div>
+      )}
+      {tab === 'titulos' && (
+        <div className="cd-full">
+          {renderShelf()}
+          {renderBySeason()}
+        </div>
+      )}
+      {tab === 'selecoes' && (
+        <div className="cd-full">
+          {renderCareer(['selecoes'])}
+        </div>
+      )}
+
+      {/* ---------- Modal: títulos de uma competição ---------- */}
+      {hallModalData && (
+        <div className="cd-hall-overlay" onClick={() => setHallModalData(null)}>
+          <div className="cd-hall" onClick={(e) => e.stopPropagation()}>
+            <div className="cd-hall-head">
+              <Trophy comp={hallModalData.comp} size={48} />
+              <div>
+                <h2><Link to={`/competitions/${hallModalData.comp.id}`}>{hallModalData.comp.nome}</Link></h2>
+                <p>{hallModalData.titles.length} conquista(s)</p>
+              </div>
+              <button type="button" className="cd-ico" title="Fechar" onClick={() => setHallModalData(null)}><X /></button>
+            </div>
+            <div className="cd-hall-body">
+              {[...hallModalData.titles]
+                .sort((a, b) => (data.seasonById[a.seasonId]?.anoInicio ?? 0) - (data.seasonById[b.seasonId]?.anoInicio ?? 0))
+                .map((t) => {
+                  const team = data.teamById[t.teamId];
+                  const season = data.seasonById[t.seasonId];
+                  return (
+                    <div key={t.id} className="cd-hall-row">
+                      <Crest team={team} size={28} />
+                      <div>
+                        <Link to={teamHref(team)} style={{ fontWeight: 600 }}>{team?.nome}</Link>
+                        <div className="fm-muted" style={{ fontSize: 11 }}>Temporada {season?.descricao}</div>
+                      </div>
+                      {season ? <Link to={`/seasons/${season.id}`} className="cd-hy">{season.anoInicio}</Link> : <span className="cd-hy">–</span>}
+                    </div>
+                  );
+                })}
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL PASSAGEM */}
-      <Modal
-        isOpen={isTeamModalOpen}
-        onClose={() => setIsTeamModalOpen(false)}
-        title={editingTeam ? 'Editar Passagem' : 'Nova Passagem'}
-      >
+      {/* ---------- Modais de cadastro (admin) ---------- */}
+      <Modal isOpen={isCoachModalOpen} onClose={() => setIsCoachModalOpen(false)} title="Editar Técnico">
+        <CoachForm
+          initialData={coach}
+          onSubmit={(form) => saveCoachMutation.mutate(form)}
+          onCancel={() => setIsCoachModalOpen(false)}
+          isLoading={saveCoachMutation.isPending}
+        />
+      </Modal>
+
+      <Modal isOpen={isTeamModalOpen} onClose={() => setIsTeamModalOpen(false)} title={editingTeam ? 'Editar Passagem' : 'Nova Passagem'}>
         <CoachTeamForm
           coachId={id || ''}
-          teams={teams}
+          teams={data.teams}
           initialData={editingTeam}
           filter={teamModalFilter}
           onSubmit={handleSaveTeam}
@@ -1003,49 +847,39 @@ export function CoachDetails() {
         />
       </Modal>
 
-      {/* MODAL TÍTULO */}
-      <Modal
-        isOpen={isTitleModalOpen}
-        onClose={() => setIsTitleModalOpen(false)}
-        title={editingTitle ? 'Editar Título' : 'Novo Título'}
-      >
+      <Modal isOpen={isTitleModalOpen} onClose={() => setIsTitleModalOpen(false)} title={editingTitle ? 'Editar Título' : 'Novo Título'}>
         <CoachTitleForm
           coachId={id || ''}
-          teams={teams}
-          competitions={competitions}
-          seasons={seasons}
-          passagens={passagens}
+          teams={data.teams}
+          competitions={data.competitions}
+          seasons={data.seasons}
+          passagens={v.rawPass}
           initialData={editingTitle}
           onSubmit={handleSaveTitle}
           onCancel={() => setIsTitleModalOpen(false)}
         />
       </Modal>
 
-      {/* MODAL REBAIXAMENTO */}
-      <Modal
-        isOpen={isRelegationModalOpen}
-        onClose={() => setIsRelegationModalOpen(false)}
-        title={editingRelegation ? 'Editar Rebaixamento' : 'Novo Rebaixamento'}
-      >
+      <Modal isOpen={isRelegationModalOpen} onClose={() => setIsRelegationModalOpen(false)} title={editingRelegation ? 'Editar Rebaixamento' : 'Novo Rebaixamento'}>
         <CoachRelegationForm
           coachId={id || ''}
-          teams={teams}
-          seasons={seasons}
-          passagens={passagens}
+          teams={data.teams}
+          seasons={data.seasons}
+          passagens={v.rawPass}
           initialData={editingRelegation}
           onSubmit={handleSaveRelegation}
           onCancel={() => setIsRelegationModalOpen(false)}
         />
       </Modal>
 
-      <CoachCardModal 
+      <CoachCardModal
         isOpen={isCardModalOpen}
         onClose={() => setIsCardModalOpen(false)}
         coach={coach}
-        passagens={passagens}
-        hallItems={hallItems as any}
-        teams={teams}
+        passagens={v.rawPass}
+        hallItems={v.hallItems}
+        teams={data.teams}
       />
-    </PageContainer>
+    </div>
   );
 }

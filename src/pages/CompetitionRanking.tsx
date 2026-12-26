@@ -1,182 +1,139 @@
+import { useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Trophy, Medal } from 'lucide-react';
-import { PageContainer, PageHeader } from '../components/common/PageContainer';
-import { AppCard, AppCardContent } from '../components/common/AppCard';
-import { 
-  competitionRepository,
-  coachRepository,
-  coachTitleRepository
-} from '../repositories';
+import { ArrowLeft, Trophy as TrophyIcon } from 'lucide-react';
+import type { Team } from '../models';
+import { useSiteData } from '../hooks/useSiteData';
+import { usePageCrumbs } from '../layouts/PageMeta';
+import { Crest, Initials, Pos, Trophy } from '../components/fm';
+import './competition-ranking.css';
+
+const teamPath = (t: Team) => (t.tipo === 'Selecao' ? `/national-teams/${t.id}` : `/teams/${t.id}`);
 
 export function CompetitionRanking() {
   const { id } = useParams<{ id: string }>();
-  
-  const { data: competition, isLoading: loadingComp } = useQuery({ queryKey: ['competition', id], queryFn: () => competitionRepository.getById(id!), enabled: !!id });
-  const { data: coaches = [], isLoading: loadingCoaches } = useQuery({ queryKey: ['coaches'], queryFn: () => coachRepository.getAll() });
-  const { data: coachTitles = [], isLoading: loadingTitles } = useQuery({ queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() });
+  const { data, isLoading } = useSiteData();
+  const competition = id && data ? data.compById[id] : undefined;
+  usePageCrumbs('Competições', competition?.nome, 'Ranking');
 
-  const isLoading = loadingComp || loadingCoaches || loadingTitles;
+  const ranking = useMemo(() => {
+    if (!data || !id) return [];
+    const rows = data.coaches.map((coach) => {
+      const titles = data.coachTitles
+        .filter((t) => t.competitionId === id && t.coachId === coach.id)
+        .map((t) => ({ title: t, season: data.seasonById[t.seasonId], team: data.teamById[t.teamId] }))
+        .sort((a, b) => (a.season?.anoInicio ?? 0) - (b.season?.anoInicio ?? 0));
+      const teams = [...new Map(titles.filter((t) => t.team).map((t) => [t.team!.id, t.team!])).values()];
+      return { coach, titlesCount: titles.length, titles, teams };
+    }).sort((a, b) => b.titlesCount - a.titlesCount || a.coach.nome.localeCompare(b.coach.nome));
+    let prev = -1;
+    let pos = 0;
+    return rows.map((r, i) => {
+      if (r.titlesCount !== prev) { pos = i + 1; prev = r.titlesCount; }
+      return { ...r, pos };
+    });
+  }, [data, id]);
 
-  const ranking = coaches.map(coach => {
-    const coachTitlesInComp = coachTitles.filter(t => t.competitionId === id && t.coachId === coach.id);
-    return {
-      coach,
-      titlesCount: coachTitlesInComp.length,
-      titles: coachTitlesInComp
-    };
-  }).sort((a, b) => {
-    if (b.titlesCount !== a.titlesCount) return b.titlesCount - a.titlesCount;
-    return a.coach.nome.localeCompare(b.coach.nome);
-  });
-
-  if (isLoading) {
-    return <div className="p-8 text-center">Carregando...</div>;
+  if (isLoading || !data) {
+    return <div className="fm-skeleton" />;
   }
 
   if (!competition) {
-    return <div className="p-8 text-center">Competição não encontrada.</div>;
+    return <div className="p-8 text-center fm-muted">Competição não encontrada.</div>;
   }
 
-  return (
-    <PageContainer>
-      <PageHeader 
-        title={`Ranking: ${competition.nome}`} 
-        description={`Classificação completa de técnicos nesta competição`}
-        actions={
-          <Link 
-            to={`/competitions/${competition.id}`}
-            className="flex items-center gap-2 px-4 py-2 border rounded-md hover:bg-muted transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Voltar à Competição
-          </Link>
-        }
-      />
+  const W = data.weightByComp[competition.id] || 0;
+  const winners = ranking.filter((r) => r.titlesCount > 0);
+  const totalTitles = winners.reduce((a, r) => a + r.titlesCount, 0);
 
-      <AppCard className="mb-6 overflow-hidden">
-        <div className="p-8 flex flex-col md:flex-row items-center gap-6 bg-gradient-to-r from-muted/50 to-background">
-          <div className="w-24 h-24 flex-shrink-0 bg-white rounded-full flex items-center justify-center p-2 shadow-sm border">
-            {competition.logoTrofeu ? (
-              <img src={competition.logoTrofeu} alt="Troféu" className="w-16 h-16 object-contain" />
-            ) : (
-              <Trophy className="w-12 h-12 text-yellow-500" />
-            )}
-          </div>
-          <div className="text-center md:text-left">
-            <h2 className="text-3xl font-bold tracking-tight mb-2">Ranking de Técnicos</h2>
-            <p className="text-muted-foreground flex items-center justify-center md:justify-start gap-2">
-              <Medal className="w-4 h-4 text-primary" />
-              Tabela de todos os técnicos que disputam {competition.nome}
-            </p>
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="cr-head">
+        <div className="cr-trophy">
+          {competition.logoTrofeu || competition.logo
+            ? <Trophy comp={competition} size={52} />
+            : <TrophyIcon size={30} strokeWidth={1.5} />}
+        </div>
+        <div className="cr-id">
+          <div className="fm-label">Ranking de técnicos</div>
+          <h1>{competition.nome}</h1>
+          <div className="cr-sub">
+            <span className="fm-tag">{competition.tipo}</span>
+            <span className="fm-tag fm-gold">{W} pts por título</span>
           </div>
         </div>
-      </AppCard>
+        <div className="cr-meta">
+          <div><b>{winners.length}</b><span>Técnicos campeões</span></div>
+          <div><b style={{ color: 'var(--fm-gold)' }}>{totalTitles}</b><span>Títulos do grupo</span></div>
+          <div><b>{ranking.length}</b><span>Técnicos</span></div>
+        </div>
+        <div className="cr-actions">
+          <Link to={`/competitions/${competition.id}`} className="fm-btn"><ArrowLeft size={14} /> Voltar à competição</Link>
+        </div>
+      </section>
 
-      <AppCard>
-        <AppCardContent className="p-0">
-          {/* DESKTOP VIEW */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs uppercase bg-muted/50 border-b">
-                <tr>
-                  <th className="px-6 py-4 font-medium text-center w-16">Pos</th>
-                  <th className="px-6 py-4 font-medium">Técnico</th>
-                  <th className="px-6 py-4 font-medium text-center w-32">Nacionalidade</th>
-                  <th className="px-6 py-4 font-medium text-center w-32">Status</th>
-                  <th className="px-6 py-4 font-bold text-center text-primary w-32">Títulos</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {ranking.map((item, idx) => {
-                  const hasWon = item.titlesCount > 0;
-                  return (
-                    <tr 
-                      key={item.coach.id} 
-                      className={`transition-colors ${hasWon ? 'hover:bg-muted/50' : 'opacity-70 bg-muted/10 hover:bg-muted/30'}`}
-                    >
-                      <td className="px-6 py-4 text-center font-bold text-muted-foreground">
-                        {idx + 1}º
-                      </td>
-                      <td className="px-6 py-4">
-                        <Link to={`/coaches/${item.coach.id}`} className="font-semibold text-base hover:underline hover:text-primary transition-colors">
-                          {item.coach.nome}
-                        </Link>
-                      </td>
-                      <td className="px-6 py-4 text-center text-muted-foreground">
-                        {item.coach.nacionalidade}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {item.coach.ativo ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-green-500/10 text-green-600 border border-green-500/20">
-                            Ativo
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-red-500/10 text-red-600 border border-red-500/20">
-                            Aposentado
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {hasWon ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-yellow-500/10 text-yellow-500 rounded-lg text-sm font-bold border border-yellow-500/20">
-                            <Trophy className="w-3.5 h-3.5" />
-                            {item.titlesCount}
-                          </span>
-                        ) : (
-                          <span className="text-muted-foreground font-medium">0</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* MOBILE VIEW */}
-          <div className="md:hidden divide-y divide-border">
-            {ranking.map((item, idx) => {
-              const hasWon = item.titlesCount > 0;
-              return (
-                <div 
-                  key={item.coach.id} 
-                  className={`p-4 flex items-center justify-between transition-colors ${hasWon ? 'bg-card hover:bg-accent/50' : 'bg-muted/10 opacity-80'}`}
-                >
-                  <div className="flex items-center gap-3 overflow-hidden">
-                    <div className="flex-shrink-0 w-8 text-center">
-                      <span className="text-sm font-bold text-muted-foreground">{idx + 1}º</span>
-                    </div>
-                    <div className="flex flex-col overflow-hidden">
-                      <Link to={`/coaches/${item.coach.id}`} className="font-semibold text-sm text-foreground hover:text-primary transition-colors leading-tight truncate">
-                        {item.coach.nome}
-                      </Link>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[11px] text-muted-foreground truncate">{item.coach.nacionalidade}</span>
-                        {item.coach.ativo ? (
-                          <span className="w-1.5 h-1.5 rounded-full bg-green-500" title="Ativo"></span>
-                        ) : (
-                          <span className="w-1.5 h-1.5 rounded-full bg-red-500" title="Aposentado"></span>
-                        )}
+      <section className="fm-panel">
+        <div className="fm-panel-head">
+          <h3>Classificação na competição</h3>
+          <span className="fm-more cr-hide-m">por títulos · {W} pts cada</span>
+        </div>
+        <div className="fm-table-scroll">
+          <table className="fm-table cr-rk">
+            <thead>
+              <tr>
+                <th />
+                <th>Técnico</th>
+                <th className="cr-hide-m">Situação</th>
+                <th className="fm-num cr-sort">Tít.</th>
+                <th className="fm-num">Pts</th>
+                <th className="cr-hide-m">Clubes</th>
+                <th className="cr-hide-m">Temporadas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ranking.map((r) => {
+                const won = r.titlesCount > 0;
+                const top = won && r.pos <= 3 ? `cr-t${r.pos}` : '';
+                return (
+                  <tr key={r.coach.id} className={`${top} ${won ? '' : 'cr-zero'}`}>
+                    <td className="cr-pos">{won ? <Pos n={r.pos} /> : <span className="fm-pos">–</span>}</td>
+                    <td className="cr-name">
+                      <div className="cr-who">
+                        <Initials name={r.coach.nome} size={24} />
+                        <div>
+                          <Link to={`/coaches/${r.coach.id}`}>{r.coach.nome}</Link>
+                          <small>
+                            {r.coach.nacionalidade}
+                            <span className="cr-only-m" style={{ color: r.coach.ativo ? 'var(--fm-accent)' : 'var(--fm-red)' }}>
+                              {r.coach.nacionalidade ? ' · ' : ''}{r.coach.ativo ? 'Ativo' : 'Aposentado'}
+                            </span>
+                          </small>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="flex-shrink-0 ml-3">
-                    {hasWon ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-yellow-500/10 text-yellow-500 rounded-md text-xs font-bold border border-yellow-500/20">
-                        <Trophy className="w-3 h-3" /> {item.titlesCount}
-                      </span>
-                    ) : (
-                      <span className="px-2 py-1 text-xs text-muted-foreground font-medium">0</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </AppCardContent>
-      </AppCard>
-
-    </PageContainer>
+                    </td>
+                    <td className="cr-hide-m">
+                      {r.coach.ativo ? <span className="fm-tag fm-green">Ativo</span> : <span className="fm-tag fm-red">Aposentado</span>}
+                    </td>
+                    <td className="fm-num cr-sort">{won ? <span className="cr-gold">{r.titlesCount}</span> : <span className="cr-z">0</span>}</td>
+                    <td className="fm-num">{won ? r.titlesCount * W : <span className="cr-z">0</span>}</td>
+                    <td className="cr-hide-m">
+                      <div className="cr-clubs">
+                        {r.teams.map((t) => <Link key={t.id} to={teamPath(t)} title={t.nome}><Crest team={t} size={20} /></Link>)}
+                      </div>
+                    </td>
+                    <td className="cr-hide-m">
+                      <div className="cr-yrs">
+                        {r.titles.filter((t) => t.season).map((t) => (
+                          <Link key={t.title.id} to={`/seasons/${t.season!.id}`} className="cr-yr" title={t.team?.nome}>{t.season!.anoInicio}</Link>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
   );
 }

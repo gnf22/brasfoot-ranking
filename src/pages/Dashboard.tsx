@@ -1,623 +1,503 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Trophy, Users, Shield, Calendar, Medal, TrendingDown, CheckCircle, Target, Flag, Globe, Swords, ShieldAlert, AlertTriangle, Repeat } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
-import { fetchShared } from '../data/sharedQueries';
-import { rankingService } from '../services/RankingService';
-import type { Coach, RankingCoach, Team } from '../models';
-import { AppCard, AppCardContent } from '../components/common/AppCard';
+import { useSiteData } from '../hooks/useSiteData';
+import type { SiteData, RankingRow } from '../hooks/useSiteData';
+import { usePageCrumbs } from '../layouts/PageMeta';
+import { Crest, CompLogo, Initials, Rate, Wdl, Tabs, PageHead, fmt, shortTeamName } from '../components/fm';
+import type { Coach, CoachTeam, Competition, Team } from '../models';
+import { cn } from '../utils/cn';
+import './dashboard.css';
 
-export function Dashboard() {
-  const queryClient = useQueryClient();
-  const [stats, setStats] = useState({
-    coaches: 0,
-    teams: 0,
-    titles: 0,
-    competitions: 0,
-    seasons: 0
+type TopTab = 'resumo' | 'recordes' | 'titulos' | 'rebaixamentos';
+const TOP_TABS: { id: TopTab; label: string }[] = [
+  { id: 'resumo', label: 'Resumo' },
+  { id: 'recordes', label: 'Recordes' },
+  { id: 'titulos', label: 'Títulos' },
+  { id: 'rebaixamentos', label: 'Rebaixamentos' },
+];
+
+type BoardRow = { key: string; coach?: Coach; team?: Team; value: ReactNode; raw: number; sub: string; cls?: 'db-good' | 'db-bad' };
+type Board = { id: string; title: string; tab: string; crit?: string; neg?: boolean; asc?: boolean; group?: 'titulos' | 'rebaix'; rows: BoardRow[] };
+
+const NACIONAIS: Record<string, string> = { 'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa' };
+const INTER: Record<string, string> = {
+  'Copa Libertadores da América': 'Liberta', 'Copa Sul-Americana': 'Sul-Am.', 'Recopa Sul-Americana': 'Recopa',
+  'Copa Intercontinental da FIFA': 'Intercont.', 'Copa do Mundo de Clubes da FIFA': 'Mundial',
+};
+const INTL_TYPES = ['Mundial', 'Continental'];
+
+const dec = (x: number, n = 2) => x.toFixed(n).replace('.', ',');
+const compName = (c?: Competition) => (c ? c.nomeCurto || c.nome : '—');
+const teamPath = (t: Team) => (t.tipo === 'Selecao' ? `/national-teams/${t.id}` : `/teams/${t.id}`);
+const isNational = (t?: Team) => t?.tipo === 'Selecao';
+/** Jogos da passagem (passagens antigas guardam só as estatísticas por ano). */
+const jogosOf = (p: CoachTeam) => {
+  const j = Number(p.jogos) || 0;
+  if (j === 0 && Array.isArray(p.estatisticasPorAno)) return p.estatisticasPorAno.reduce((s, a) => s + (Number(a?.jogos) || 0), 0);
+  return j;
+};
+
+/** Passagem por clube (não seleção) mais recente de cada técnico. */
+function lastClubMap(d: SiteData) {
+  const map: Record<string, CoachTeam> = {};
+  const end = (p: CoachTeam) => (p.clubeAtual ? 99999 : p.anoFim ?? 9999);
+  d.coachTeams.forEach((p) => {
+    const t = d.teamById[p.teamId];
+    if (!t || isNational(t)) return;
+    const cur = map[p.coachId];
+    if (!cur || end(p) > end(cur) || (end(p) === end(cur) && p.anoInicio > cur.anoInicio)) map[p.coachId] = p;
   });
+  return map;
+}
 
-  const [topTitulos, setTopTitulos] = useState<(RankingCoach & { coach?: Coach })[]>([]);
-  const [topJogos, setTopJogos] = useState<(RankingCoach & { coach?: Coach })[]>([]);
-  const [topAproveitamento, setTopAproveitamento] = useState<(RankingCoach & { coach?: Coach })[]>([]);
-  const [topRebaixamentos, setTopRebaixamentos] = useState<{ coachId: string, count: number, coach?: Coach }[]>([]);
+function top5<T>(arr: T[], key: (x: T) => number, asc = false) {
+  return [...arr].sort((a, b) => (asc ? key(a) - key(b) : key(b) - key(a))).slice(0, 5);
+}
 
-  // Novos estados
-  const [topJogosClube, setTopJogosClube] = useState<{ coach?: Coach, team?: Team, jogos: number }[]>([]);
-  const [topTitulosNacionais, setTopTitulosNacionais] = useState<{ coachId: string, count: number, coach?: Coach }[]>([]);
-  const [topTitulosInternacionais, setTopTitulosInternacionais] = useState<{ coachId: string, count: number, coach?: Coach }[]>([]);
-  const [topTitulosSelecao, setTopTitulosSelecao] = useState<{ coachId: string, count: number, coach?: Coach }[]>([]);
+function buildBoards(d: SiteData): Board[] {
+  const { coachById, teamById, compById, ranking: R } = d;
+  const RC = Object.fromEntries(R.map((r) => [r.coachId, r]));
+  const titleCount = (filter: (t: SiteData['coachTitles'][number]) => boolean) => {
+    const m: Record<string, number> = {};
+    d.coachTitles.filter(filter).forEach((t) => (m[t.coachId] = (m[t.coachId] || 0) + 1));
+    return Object.entries(m).map(([c, n]) => ({ c, n }));
+  };
+  const byNames = (names: Record<string, string>) => (t: SiteData['coachTitles'][number]) => !!compById[t.competitionId] && compById[t.competitionId].nome in names;
+  const breakdown = (cid: string, names: Record<string, string>) =>
+    Object.keys(names)
+      .map((n) => {
+        const k = d.coachTitles.filter((t) => t.coachId === cid && compById[t.competitionId]?.nome === n).length;
+        return k ? `${k} ${names[n]}` : '';
+      })
+      .filter(Boolean)
+      .join(' · ');
 
-  const [topOfensivos, setTopOfensivos] = useState<{ coach?: Coach, media: number }[]>([]);
-  const [topDefensivos, setTopDefensivos] = useState<{ coach?: Coach, media: number }[]>([]);
-  const [piorAproveitamento, setPiorAproveitamento] = useState<(RankingCoach & { coach?: Coach })[]>([]);
-  const [maisRodados, setMaisRodados] = useState<{ coach?: Coach, times: number }[]>([]);
+  // passagens agregadas por técnico + clube (sem seleções)
+  const pair: Record<string, { c: string; t: string; j: number; ini: number; fim?: number }> = {};
+  d.coachTeams.forEach((p) => {
+    if (!teamById[p.teamId] || isNational(teamById[p.teamId])) return;
+    const k = `${p.coachId}|${p.teamId}`;
+    const cur = (pair[k] ??= { c: p.coachId, t: p.teamId, j: 0, ini: p.anoInicio, fim: p.anoFim });
+    cur.j += jogosOf(p);
+    cur.ini = Math.min(cur.ini, p.anoInicio);
+    cur.fim = Math.max(cur.fim ?? 0, p.anoFim ?? 0) || undefined;
+  });
+  const distinct: Record<string, Set<string>> = {};
+  d.coachTeams.forEach((p) => {
+    if (teamById[p.teamId] && !isNational(teamById[p.teamId])) (distinct[p.coachId] ??= new Set()).add(p.teamId);
+  });
+  const relegs: Record<string, number> = {};
+  d.relegations.forEach((r) => (relegs[r.coachId] = (relegs[r.coachId] || 0) + 1));
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        // Lê pelo cache compartilhado: o Firestore só é consultado na primeira
-        // visita da sessão (ou depois de alguma alteração).
-        const [c, t, competitions, s, weights, relegationsData, coachTeams, coachTitles] = await Promise.all([
-          fetchShared(queryClient, 'coaches'),
-          fetchShared(queryClient, 'teams'),
-          fetchShared(queryClient, 'competitions'),
-          fetchShared(queryClient, 'seasons'),
-          fetchShared(queryClient, 'weights'),
-          fetchShared(queryClient, 'relegations'),
-          fetchShared(queryClient, 'coachTeams'),
-          fetchShared(queryClient, 'coachTitles')
-        ]);
-        const rankingData = rankingService.computeAll(c, coachTitles, coachTeams, weights, competitions);
-        
-        const mergedRanking = rankingData.map(r => ({
-          ...r,
-          coach: c.find((coach: Coach) => coach.id === r.coachId)
-        }));
+  const fromRank = (r: RankingRow) => ({ key: r.coachId, coach: r.coach });
 
-        const totalTitles = rankingData.reduce((acc, r) => acc + r.totalTitulos, 0);
+  return [
+    { id: 'titulos', title: 'Mais títulos', tab: 'Títulos', group: 'titulos', rows: top5(titleCount(() => true), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: `${RC[x.c]?.totalPontos ?? 0} pts no ranking` })) },
+    { id: 'aprov', title: 'Melhor aproveitamento', tab: 'Aproveitamento', crit: 'mín. 10 jogos', rows: top5(R.filter((r) => r.totalJogos >= 10), (r) => r.aproveitamento).map((r) => ({ ...fromRank(r), value: <Rate value={r.aproveitamento} />, raw: r.aproveitamento, sub: `${fmt(r.totalJogos)} jogos` })) },
+    { id: 'jogos', title: 'Mais jogos', tab: 'Jogos', rows: top5(R, (r) => r.totalJogos).map((r) => ({ ...fromRank(r), value: fmt(r.totalJogos), raw: r.totalJogos, sub: `${r.totalVitorias} V · ${r.totalEmpates} E · ${r.totalDerrotas} D` })) },
+    { id: 'rodados', title: 'Técnicos que mais rodaram', tab: 'Rodados', crit: 'clubes', rows: top5(Object.entries(distinct).map(([c, s]) => ({ c, n: s.size })), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: `${d.coachTeams.filter((p) => p.coachId === x.c).length} passagens` })) },
 
-        setStats({
-          coaches: c.length,
-          teams: t.length,
-          titles: totalTitles,
-          competitions: competitions.length,
-          seasons: s.length
-        });
+    { id: 'nac', title: 'Títulos nacionais', tab: 'Nacionais', group: 'titulos', crit: 'Série A · CdB · Super', rows: top5(titleCount(byNames(NACIONAIS)), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: breakdown(x.c, NACIONAIS) })) },
+    { id: 'inter', title: 'Títulos internacionais', tab: 'Internacionais', group: 'titulos', crit: 'clubes', rows: top5(titleCount(byNames(INTER)), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: breakdown(x.c, INTER) })) },
+    {
+      id: 'sel', title: 'Títulos por seleção', tab: 'Seleções', group: 'titulos',
+      rows: top5(titleCount((t) => isNational(teamById[t.teamId])), (x) => x.n).map((x) => ({
+        key: x.c, coach: coachById[x.c], value: x.n, raw: x.n,
+        sub: [...new Set(d.coachTitles.filter((t) => t.coachId === x.c && isNational(teamById[t.teamId])).map((t) => teamById[t.teamId].nome))].join(', '),
+      })),
+    },
+    { id: 'clube', title: 'Mais jogos num mesmo clube', tab: 'Mesmo clube', rows: top5(Object.values(pair), (x) => x.j).map((x) => ({ key: `${x.c}|${x.t}`, coach: coachById[x.c], team: teamById[x.t], value: fmt(x.j), raw: x.j, sub: `${shortTeamName(teamById[x.t])} · ${x.ini}–${x.fim ?? ''}` })) },
 
-        // 1. Mais Títulos
-        const byTitulos = [...mergedRanking].sort((a, b) => b.totalTitulos - a.totalTitulos).slice(0, 5);
-        setTopTitulos(byTitulos);
-
-        // 2. Mais Jogos
-        const byJogos = [...mergedRanking].sort((a, b) => b.totalJogos - a.totalJogos).slice(0, 5);
-        setTopJogos(byJogos);
-
-        // 3. Melhor Aproveitamento (Mínimo de 10 jogos)
-        const byAproveitamento = [...mergedRanking]
-          .filter(r => r.totalJogos >= 10)
-          .sort((a, b) => b.aproveitamento - a.aproveitamento)
-          .slice(0, 5);
-        setTopAproveitamento(byAproveitamento);
-
-        // 4. Mais Rebaixamentos
-        const relCount = relegationsData.reduce((acc, rel) => {
-          acc[rel.coachId] = (acc[rel.coachId] || 0) + 1;
-          return acc;
-        }, {} as Record<string, number>);
-
-        const relList = Object.entries(relCount)
-          .map(([coachId, count]) => ({
-            coachId,
-            count,
-            coach: c.find((coach: Coach) => coach.id === coachId)
-          }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5);
-        setTopRebaixamentos(relList);
-
-        // 5. Técnicos com mais jogos pelo mesmo clube
-        const jogosPorClube = coachTeams
-          .filter(ct => {
-            const team = t.find((team: Team) => team.id === ct.teamId);
-            return team && team.tipo !== 'Selecao';
-          })
-          .map(ct => {
-            let computedJogos = Number(ct.jogos) || 0;
-            if (computedJogos === 0 && Array.isArray(ct.estatisticasPorAno)) {
-              computedJogos = ct.estatisticasPorAno.reduce((sum, ano) => sum + (Number(ano?.jogos) || 0), 0);
-            }
-            return {
-              coach: c.find(coach => coach && coach.id === ct.coachId),
-              team: t.find(team => team && team.id === ct.teamId),
-              jogos: computedJogos
-            };
-          })
-          .sort((a, b) => b.jogos - a.jogos)
-          .slice(0, 5);
-        setTopJogosClube(jogosPorClube);
-
-        // 6. Técnicos com mais títulos nacionais (Brasileirão, Copa do Brasil e Supercopa do Brasil)
-        const nomesNacionais = ['brasileirão', 'campeonato brasileiro', 'copa do brasil', 'supercopa do brasil'];
-        const isNacional = (compName: string) => nomesNacionais.some(n => compName.toLowerCase().includes(n));
-        
-        const countNacionais = coachTitles.reduce((acc, title) => {
-          const competition = competitions.find(comp => comp.id === title.competitionId);
-          if (competition && isNacional(competition.nome)) {
-            acc[title.coachId] = (acc[title.coachId] || 0) + 1;
-          }
-          return acc;
-        }, {} as Record<string, number>);
-
-        const topNacionais = Object.entries(countNacionais)
-          .map(([coachId, count]) => ({
-            coachId,
-            count,
-            coach: c.find(coach => coach.id === coachId)
-          }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5);
-        setTopTitulosNacionais(topNacionais);
-
-        // 7. Técnicos com mais títulos internacionais
-        const nomesInternacionais = ['libertadores', 'sul-americana', 'intercontinental', 'mundo de clubes', 'mundial de clubes', 'recopa sul-americana'];
-        const isInternacional = (compName: string) => nomesInternacionais.some(n => compName.toLowerCase().includes(n));
-        
-        const countInternacionais = coachTitles.reduce((acc, title) => {
-          const competition = competitions.find(comp => comp.id === title.competitionId);
-          if (competition && isInternacional(competition.nome)) {
-            acc[title.coachId] = (acc[title.coachId] || 0) + 1;
-          }
-          return acc;
-        }, {} as Record<string, number>);
-
-        const topInternacionais = Object.entries(countInternacionais)
-          .map(([coachId, count]) => ({
-            coachId,
-            count,
-            coach: c.find(coach => coach.id === coachId)
-          }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5);
-        setTopTitulosInternacionais(topInternacionais);
-
-        // 8. Técnicos com mais títulos por seleção
-        const countSelecao = coachTitles.reduce((acc, title) => {
-          const team = t.find(team => team.id === title.teamId);
-          if (team && team.tipo === 'Selecao') {
-            acc[title.coachId] = (acc[title.coachId] || 0) + 1;
-          }
-          return acc;
-        }, {} as Record<string, number>);
-
-        const topSelecao = Object.entries(countSelecao)
-          .map(([coachId, count]) => ({
-            coachId,
-            count,
-            coach: c.find(coach => coach.id === coachId)
-          }))
-          .sort((a, b) => b.count - a.count)
-          .slice(0, 5);
-        setTopTitulosSelecao(topSelecao);
-
-        // --- NOVOS RANKINGS (Recuperados) ---
-        const coachStats = c.map(coach => {
-          const teams = coachTeams.filter(ct => ct.coachId === coach.id);
-          let jogos = 0;
-          let golsMarcados = 0;
-          let golsSofridos = 0;
-
-          teams.forEach(ct => {
-            jogos += Number(ct.jogos) || 0;
-            golsMarcados += Number(ct.golsMarcados) || 0;
-            golsSofridos += Number(ct.golsSofridos) || 0;
-            
-            if (ct.jogos === 0 && Array.isArray(ct.estatisticasPorAno)) {
-              ct.estatisticasPorAno.forEach(ano => {
-                jogos += Number(ano.jogos) || 0;
-                golsMarcados += Number(ano.golsMarcados) || 0;
-                golsSofridos += Number(ano.golsSofridos) || 0;
-              });
-            }
-          });
-
-          return { coach, jogos, golsMarcados, golsSofridos };
-        });
-
-        const ofensivos = coachStats
-          .filter(s => s.jogos >= 20)
-          .map(s => ({ coach: s.coach, media: Number((s.golsMarcados / s.jogos).toFixed(2)) }))
-          .sort((a, b) => b.media - a.media)
-          .slice(0, 5);
-        setTopOfensivos(ofensivos);
-
-        const defensivos = coachStats
-          .filter(s => s.jogos >= 20)
-          .map(s => ({ coach: s.coach, media: Number((s.golsSofridos / s.jogos).toFixed(2)) }))
-          .sort((a, b) => a.media - b.media)
-          .slice(0, 5);
-        setTopDefensivos(defensivos);
-
-        const byPiorAproveitamento = [...mergedRanking]
-          .filter(r => r.totalJogos >= 15)
-          .sort((a, b) => a.aproveitamento - b.aproveitamento)
-          .slice(0, 5);
-        setPiorAproveitamento(byPiorAproveitamento);
-
-        const rodados = c.map(coach => {
-          const timesUnicos = new Set(
-            coachTeams
-              .filter(ct => ct.coachId === coach.id)
-              .filter(ct => {
-                const team = t.find(team => team.id === ct.teamId);
-                return team && team.tipo !== 'Selecao';
-              })
-              .map(ct => ct.teamId)
-          );
-          return { coach, times: timesUnicos.size };
-        })
-          .sort((a, b) => b.times - a.times)
-          .slice(0, 5);
-        setMaisRodados(rodados);
-
-
-      } catch (e) {
-        console.error('Error loading dashboard stats:', e);
-      }
-    }
-    loadData();
-  }, [queryClient]);
-
-  const statCards = [
-    { label: 'Técnicos', value: stats.coaches, icon: Users, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-    { label: 'Clubes/Sel.', value: stats.teams, icon: Shield, color: 'text-green-500', bg: 'bg-green-500/10' },
-    { label: 'Títulos', value: stats.titles, icon: Trophy, color: 'text-yellow-500', bg: 'bg-yellow-500/10' },
-    { label: 'Competições', value: stats.competitions, icon: Medal, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-    { label: 'Temporadas', value: stats.seasons, icon: Calendar, color: 'text-red-500', bg: 'bg-red-500/10' }
+    { id: 'ataque', title: 'Melhor ataque', tab: 'Ataque', crit: 'gols/j · mín. 20', rows: top5(R.filter((r) => r.totalJogos >= 20), (r) => r.gp / r.totalJogos).map((r) => ({ ...fromRank(r), value: dec(r.gp / r.totalJogos), raw: r.gp / r.totalJogos, cls: 'db-good' as const, sub: `${fmt(r.gp)} gols em ${fmt(r.totalJogos)} jogos` })) },
+    { id: 'defesa', title: 'Melhor defesa', tab: 'Defesa', crit: 'sofr./j · mín. 20', asc: true, rows: top5(R.filter((r) => r.totalJogos >= 20), (r) => r.gc / r.totalJogos, true).map((r) => ({ ...fromRank(r), value: dec(r.gc / r.totalJogos), raw: r.gc / r.totalJogos, cls: 'db-good' as const, sub: `${fmt(r.gc)} sofridos em ${fmt(r.totalJogos)} jogos` })) },
+    { id: 'pior', title: 'Pior aproveitamento', tab: 'Pior aprov.', crit: 'mín. 15 jogos', neg: true, asc: true, group: 'rebaix', rows: top5(R.filter((r) => r.totalJogos >= 15), (r) => r.aproveitamento, true).map((r) => ({ ...fromRank(r), value: <Rate value={r.aproveitamento} />, raw: r.aproveitamento, sub: `${fmt(r.totalJogos)} jogos · ${r.totalDerrotas} derrotas` })) },
+    {
+      id: 'rebaix', title: 'Mais rebaixamentos', tab: 'Rebaixamentos', neg: true, group: 'rebaix',
+      rows: top5(Object.entries(relegs).map(([c, n]) => ({ c, n })), (x) => x.n).map((x) => ({
+        key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, cls: 'db-bad' as const,
+        sub: [...new Set(d.relegations.filter((r) => r.coachId === x.c).map((r) => shortTeamName(teamById[r.teamId])).filter(Boolean))].slice(0, 3).join(', '),
+      })),
+    },
   ];
+}
 
+function BoardPanel({ b }: { b: Board }) {
+  const vals = b.rows.map((r) => r.raw);
+  const max = Math.max(...vals, 0);
+  const min = Math.min(...vals);
   return (
-    <div className="space-y-8 pb-8">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-        <p className="text-muted-foreground mt-1">Visão geral interativa do sistema de estatísticas.</p>
+    <section className={cn('fm-panel db-board', b.neg && 'db-neg')}>
+      <div className="fm-panel-head">
+        <h3>{b.title}</h3>
+        {b.crit && <span className="db-crit">{b.crit}</span>}
       </div>
-      
-      {/* STAT CARDS */}
-      <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-        {statCards.map((stat, i) => {
-          const Icon = stat.icon;
+      <div>
+        {b.rows.length === 0 && <div className="db-empty-msg">Sem dados suficientes.</div>}
+        {b.rows.map((r, i) => {
+          const val = vals[i];
+          const w = b.asc ? (max === min ? 100 : 100 - ((val - min) / (max - min || 1)) * 60) : max ? (val / max) * 100 : 0;
           return (
-            <div key={i} className="p-5 border rounded-xl bg-card shadow-sm hover:shadow-md transition-shadow relative overflow-hidden group">
-              <div className="flex justify-between items-start mb-4 relative z-10">
-                <h3 className="text-sm font-medium text-muted-foreground">{stat.label}</h3>
-                <div className={`p-2 rounded-lg ${stat.bg}`}>
-                  <Icon className={`w-5 h-5 ${stat.color}`} />
-                </div>
-              </div>
-              <p className="text-3xl font-bold relative z-10">{stat.value}</p>
-              
-              <Icon className={`w-24 h-24 absolute -bottom-6 -right-6 ${stat.color} opacity-[0.03] group-hover:scale-110 transition-transform duration-500`} />
+            <div className="db-brow" key={r.key}>
+              <span className={cn('fm-pos', !b.neg && i < 3 && `fm-p${i + 1}`)} style={b.neg && i === 0 ? { color: 'var(--fm-red)' } : undefined}>{i + 1}</span>
+              {r.team ? <Crest team={r.team} size={22} /> : <Initials name={r.coach?.nome} size={22} />}
+              <span className="db-nm">
+                {r.coach ? <Link to={`/coaches/${r.coach.id}`}>{r.coach.nome}</Link> : 'Desconhecido'}
+                <small>{r.sub}</small>
+              </span>
+              <span className={cn('db-v', r.cls)}>{r.value}</span>
+              <span className="db-meter"><i style={{ width: `${w}%` }} /></span>
             </div>
           );
         })}
       </div>
+    </section>
+  );
+}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        
-        {/* MAIS TÍTULOS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-yellow-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Títulos</h3>
-              <p className="text-xs text-muted-foreground">Técnicos mais vencedores</p>
+/** Grade 4×3 no computador; no celular vira abas que deslizam para o lado (scroll-snap). */
+function Boards({ boards }: { boards: Board[] }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+  const raf = useRef(0);
+
+  const onScroll = () => {
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      const box = boxRef.current;
+      if (!box) return;
+      const kids = Array.from(box.children) as HTMLElement[];
+      let best = 0;
+      kids.forEach((k, i) => {
+        if (Math.abs(k.offsetLeft - box.scrollLeft) < Math.abs(kids[best].offsetLeft - box.scrollLeft)) best = i;
+      });
+      setActive(best);
+    });
+  };
+
+  const goTo = (i: number) => {
+    const box = boxRef.current;
+    const kid = box?.children[i] as HTMLElement | undefined;
+    if (box && kid) box.scrollTo({ left: kid.offsetLeft, behavior: 'smooth' });
+    setActive(i);
+  };
+
+  // a aba ativa acompanha o painel visível
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    const btn = tabs?.children[active] as HTMLElement | undefined;
+    if (tabs && btn && tabs.scrollWidth > tabs.clientWidth) {
+      tabs.scrollTo({ left: btn.offsetLeft - (tabs.clientWidth - btn.offsetWidth) / 2, behavior: 'smooth' });
+    }
+  }, [active]);
+
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+
+  return (
+    <>
+      <div className="db-rtabs" ref={tabsRef} role="tablist">
+        {boards.map((b, i) => (
+          <button key={b.id} type="button" role="tab" aria-selected={i === active} className={cn('db-rtab', i === active && 'db-on')} onClick={() => goTo(i)}>
+            {b.tab}
+          </button>
+        ))}
+      </div>
+      <div className="db-boards" ref={boxRef} onScroll={onScroll}>
+        {boards.map((b) => <BoardPanel key={b.id} b={b} />)}
+      </div>
+    </>
+  );
+}
+
+export function Dashboard() {
+  usePageCrumbs('Visão geral', 'Dashboard');
+  const { data } = useSiteData();
+  const [tab, setTab] = useState<TopTab>('resumo');
+
+  const view = useMemo(() => {
+    if (!data) return null;
+    const d = data;
+    const R = d.ranking;
+    const lastClub = lastClubMap(d);
+    const years = d.seasons.map((s) => s.anoInicio).filter(Boolean).sort((a, b) => a - b);
+    const nClubs = d.teams.filter((t) => !isNational(t)).length;
+    const seasonsSorted = [...d.seasons].sort((a, b) => a.anoInicio - b.anoInicio);
+
+    // líder
+    const L = R[0];
+    let leader = null as null | {
+      row: RankingRow; club?: Team; clubPass?: CoachTeam; nClubs: number;
+      comps: { comp?: Competition; id: string; n: number }[];
+      timeline: { id: string; label: string; title: string; marks: string[] }[];
+    };
+    if (L) {
+      const my = d.coachTitles.filter((t) => t.coachId === L.coachId);
+      const byComp: Record<string, number> = {};
+      my.forEach((t) => (byComp[t.competitionId] = (byComp[t.competitionId] || 0) + 1));
+      const comps = Object.entries(byComp)
+        .sort((a, b) => (d.weightByComp[b[0]] || 0) - (d.weightByComp[a[0]] || 0) || b[1] - a[1])
+        .map(([id, n]) => ({ id, n, comp: d.compById[id] }));
+      const timeline = seasonsSorted.map((se) => {
+        const ts = my.filter((t) => t.seasonId === se.id).sort((a, b) => (d.weightByComp[a.competitionId] || 0) - (d.weightByComp[b.competitionId] || 0));
+        return {
+          id: se.id,
+          label: `'${String(se.anoInicio).slice(2)}`,
+          title: ts.length ? `${se.descricao || se.anoInicio}: ${ts.map((t) => compName(d.compById[t.competitionId])).join(', ')}` : '',
+          marks: ts.map((t) => (isNational(d.teamById[t.teamId]) ? 'db-sel' : INTL_TYPES.includes(d.compById[t.competitionId]?.tipo) ? 'db-int' : '')),
+        };
+      });
+      const lp = lastClub[L.coachId];
+      leader = {
+        row: L, clubPass: lp, club: lp ? d.teamById[lp.teamId] : undefined,
+        nClubs: new Set(d.coachTeams.filter((p) => p.coachId === L.coachId).map((p) => p.teamId)).size,
+        comps, timeline,
+      };
+    }
+
+    // campeões da temporada ativa e da anterior
+    const champsOf = (sid: string) =>
+      [
+        ...d.coachTitles.filter((t) => t.seasonId === sid).map((t) => ({ id: t.id, teamId: t.teamId, competitionId: t.competitionId, coachId: t.coachId as string | null })),
+        ...d.teamTitles.filter((t) => t.seasonId === sid).map((t) => ({ id: t.id, teamId: t.teamId, competitionId: t.competitionId, coachId: null as string | null })),
+      ].sort((a, b) => (d.weightByComp[b.competitionId] || 0) - (d.weightByComp[a.competitionId] || 0));
+    const act = d.activeSeason;
+    const prev = act ? d.seasons.filter((s) => s.anoInicio < act.anoInicio).sort((a, b) => b.anoInicio - a.anoInicio)[0] : undefined;
+
+    const relegations = [...d.relegations].sort((a, b) => (d.seasonById[b.seasonId]?.anoInicio ?? 0) - (d.seasonById[a.seasonId]?.anoInicio ?? 0));
+
+    return {
+      subtitle: years.length ? `${d.seasons.length} temporadas disputadas, de ${years[0]} a ${years[years.length - 1]}` : 'Nenhuma temporada cadastrada',
+      facts: [
+        { n: fmt(d.coaches.length), l: 'Técnicos' },
+        { n: fmt(nClubs), l: 'Clubes', s: `+${d.teams.length - nClubs} sel.` },
+        { n: fmt(d.coachTitles.length), l: 'Títulos', dk: ' de técnicos' },
+        { n: fmt(d.competitions.length), l: 'Competições' },
+        { n: fmt(d.seasons.length), l: 'Temporadas' },
+        { n: fmt(R.reduce((a, r) => a + r.totalJogos, 0)), l: 'Jogos' },
+      ],
+      leader,
+      chase: R.slice(1, 10),
+      act, champs: act ? champsOf(act.id) : [],
+      prev, prevChamps: prev ? champsOf(prev.id) : [],
+      boards: buildBoards(d),
+      relegations,
+    };
+  }, [data]);
+
+  if (!data || !view) {
+    return (
+      <div className="db">
+        <PageHead title="Visão geral" subtitle="Carregando…" />
+        <div className="fm-skeleton" />
+      </div>
+    );
+  }
+
+  const { compById, teamById, coachById, seasonById } = data;
+  const L = view.leader;
+  const shownBoards =
+    tab === 'titulos' ? view.boards.filter((b) => b.group === 'titulos') : view.boards;
+
+  const champRow = (t: (typeof view.champs)[number], sm = false) => {
+    const team = teamById[t.teamId];
+    const comp = compById[t.competitionId];
+    const coach = t.coachId ? coachById[t.coachId] : undefined;
+    const coachEl = coach ? <Link to={`/coaches/${coach.id}`}>{coach.nome}</Link> : sm ? '—' : 'sem técnico humano';
+    return (
+      <div className={cn('db-champ', sm && 'db-sm')} key={t.id}>
+        <span className="db-logo-slot"><CompLogo comp={comp} size={sm ? 18 : 26} /></span>
+        {sm ? (
+          <div className="db-who" title={comp?.nome}>
+            <b>{team ? <Link to={teamPath(team)}>{shortTeamName(team)}</Link> : '—'}</b>{' '}
+            <small>· {comp ? <Link to={`/competitions/${comp.id}`}>{compName(comp)}</Link> : '—'} · {coachEl}</small>
+          </div>
+        ) : (
+          <div style={{ minWidth: 0 }}>
+            {comp ? <Link to={`/competitions/${comp.id}`} className="db-comp">{comp.nome}</Link> : <span className="db-comp">—</span>}
+            <div className="db-who">
+              {team ? <Link to={teamPath(team)}>{shortTeamName(team)}</Link> : '—'} <small>· {coachEl}</small>
             </div>
           </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topTitulos.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full">{row.totalTitulos}</span>
-                </div>
-              ))}
-              {topTitulos.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
+        )}
+        {team ? <Link to={teamPath(team)}><Crest team={team} size={sm ? 18 : 22} /></Link> : <span />}
+      </div>
+    );
+  };
 
-        {/* MELHOR APROVEITAMENTO */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <CheckCircle className="w-5 h-5 text-green-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Melhor Aproveitamento</h3>
-              <p className="text-xs text-muted-foreground">Técnicos mais eficientes (Min 10 jogos)</p>
+  return (
+    <div className="db">
+      <div className="db-head-row">
+        <PageHead title="Visão geral" subtitle={view.subtitle} />
+        <div className="db-facts">
+          {view.facts.map((f) => (
+            <div className="db-fact" key={f.l}>
+              <b>{f.n}{f.s && <small>{f.s}</small>}</b>
+              <span>{f.l}{f.dk && <span className="db-dk">{f.dk}</span>}</span>
             </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topAproveitamento.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-green-100 text-green-700 px-3 py-1 rounded-full">{row.aproveitamento}%</span>
-                </div>
-              ))}
-              {topAproveitamento.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
+          ))}
+        </div>
+      </div>
 
-        {/* MAIS JOGOS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Target className="w-5 h-5 text-blue-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Jogos</h3>
-              <p className="text-xs text-muted-foreground">Técnicos com mais partidas</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topJogos.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-blue-100 text-blue-800 px-3 py-1 rounded-full">{row.totalJogos}</span>
-                </div>
-              ))}
-              {topJogos.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
+      <Tabs tabs={TOP_TABS} value={tab} onChange={setTab} />
 
-        {/* MAIS REBAIXAMENTOS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <TrendingDown className="w-5 h-5 text-red-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Rebaixamentos</h3>
-              <p className="text-xs text-muted-foreground">Técnicos com mais quedas</p>
+      {tab === 'resumo' && (
+        <div className="db-top-grid">
+          <section className="fm-panel">
+            <div className="fm-panel-head">
+              <h3>Líder do ranking geral</h3>
+              <Link to="/ranking" className="fm-more">Ranking completo ›</Link>
             </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topRebaixamentos.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-red-100 text-red-700 px-3 py-1 rounded-full">{row.count}</span>
-                </div>
-              ))}
-              {topRebaixamentos.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* JOGOS PELO MESMO CLUBE */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Shield className="w-5 h-5 text-indigo-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Jogos pelo Mesmo Clube</h3>
-              <p className="text-xs text-muted-foreground">Top 5 técnicos com mais partidas em um único time</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topJogosClube.map((row, i) => (
-                <div key={i} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <div className="flex flex-col">
-                      <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors leading-tight">
-                        {row.coach?.nome}
-                      </Link>
-                      <span className="text-xs text-muted-foreground">{row.team?.nome}</span>
+            {L ? (
+              <div className="db-leader">
+                <div className="db-leader-main">
+                  <div className="db-leader-id">
+                    <div className="db-rank-no">1</div>
+                    <Initials name={L.row.coach?.nome} size={58} color="var(--fm-gold)" className="db-av-lg" />
+                    <div>
+                      <h2><Link to={`/coaches/${L.row.coachId}`}>{L.row.coach?.nome}</Link></h2>
+                      <div className="db-sub">
+                        <span>{L.row.coach?.nacionalidade}</span>
+                        <span>·</span>
+                        <span>
+                          Último clube: <b>{L.club ? <Link to={teamPath(L.club)}>{L.club.nome}</Link> : '—'}</b>
+                          {L.clubPass && ` (${L.clubPass.anoInicio}–${L.clubPass.clubeAtual ? '' : L.clubPass.anoFim ?? ''})`}
+                        </span>
+                      </div>
                     </div>
+                    <div className="db-leader-pts"><b>{L.row.totalPontos}</b><span className="fm-label">pontos</span></div>
                   </div>
-                  <span className="font-bold text-lg bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">{row.jogos}</span>
+                  <div className="db-leader-stats">
+                    <div className="db-ls"><span className="fm-label">Títulos</span><b>{L.row.totalTitulos}</b></div>
+                    <div className="db-ls"><span className="fm-label">Jogos</span><b>{fmt(L.row.totalJogos)}</b></div>
+                    <div className="db-ls"><span className="fm-label">V · E · D</span><b><Wdl v={L.row.totalVitorias} e={L.row.totalEmpates} d={L.row.totalDerrotas} /></b></div>
+                    <div className="db-ls"><span className="fm-label">Aprov.</span><b><Rate value={L.row.aproveitamento} /></b></div>
+                    <div className="db-ls"><span className="fm-label">GP</span><b>{fmt(L.row.gp)}</b></div>
+                    <div className="db-ls"><span className="fm-label">GC</span><b>{fmt(L.row.gc)}</b></div>
+                    <div className="db-ls"><span className="fm-label">Clubes</span><b>{L.nClubs}</b></div>
+                  </div>
+                  {L.comps.length > 0 && (
+                    <div className="db-trophy-row">
+                      {L.comps.map((c) => (
+                        <Link key={c.id} to={`/competitions/${c.id}`} className="db-t" title={c.comp?.nome}>
+                          <CompLogo comp={c.comp} size={20} />
+                          <i>{c.n}×</i>&nbsp;{compName(c.comp)}
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                  {L.timeline.length > 0 && (
+                    <div className="db-timeline" style={{ ['--n' as string]: L.timeline.length }}>
+                      <div className="db-tl-head">
+                        <span className="fm-label">Títulos por temporada</span>
+                        <span className="db-tl-key">
+                          <span><i style={{ background: 'var(--fm-accent-2)' }} />Nacional</span>
+                          <span><i style={{ background: 'var(--fm-gold)' }} />Internacional</span>
+                          <span><i style={{ background: 'var(--fm-blue)' }} />Seleção</span>
+                        </span>
+                      </div>
+                      <div className="db-tl-cols">
+                        {L.timeline.map((s) => (
+                          <div key={s.id} className={cn('db-tl-col', !s.marks.length && 'db-empty')} title={s.title || undefined}>
+                            {s.marks.map((m, i) => <i key={i} className={m || undefined} />)}
+                          </div>
+                        ))}
+                      </div>
+                      <div className="db-tl-yrs">
+                        {L.timeline.map((s, i) => <span key={s.id}>{i % 2 === 0 ? s.label : ''}</span>)}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              ))}
-              {topJogosClube.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
+                <div>
+                  {view.chase.map((r, i) => {
+                    const gap = L.row.totalPontos - r.totalPontos;
+                    return (
+                      <div className="db-chase-row" key={r.coachId}>
+                        <span className={cn('fm-pos', i < 2 && `fm-p${i + 2}`)}>{i + 2}</span>
+                        <Initials name={r.coach?.nome} size={22} />
+                        <span className="db-nm">
+                          <Link to={`/coaches/${r.coachId}`}>{r.coach?.nome}</Link>
+                          <small>{r.totalTitulos} títulos · <Rate value={r.aproveitamento} /></small>
+                        </span>
+                        <span className="db-gap">{gap ? `−${gap}` : <span className="fm-muted">=</span>}</span>
+                        <span className="db-pv">{r.totalPontos}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="fm-panel-body fm-muted">Nenhum técnico cadastrado ainda.</div>
+            )}
+          </section>
 
-        {/* TÍTULOS NACIONAIS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Medal className="w-5 h-5 text-emerald-500" />
+          <section className="fm-panel">
+            <div className="fm-panel-head">
+              <h3>{view.act ? <Link to={`/seasons/${view.act.id}`}>Campeões de {view.act.descricao || view.act.anoInicio}</Link> : 'Últimos campeões'}</h3>
+              <span className="fm-more">{view.champs.length} títulos</span>
+            </div>
             <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Títulos Nacionais</h3>
-              <p className="text-xs text-muted-foreground">Brasileirão, Copa do Brasil e Supercopa</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topTitulosNacionais.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
+              {view.champs.length ? view.champs.map((t) => champRow(t)) : <div className="fm-panel-body fm-muted">Nenhum título registrado nesta temporada.</div>}
+              {view.prev && (
+                <>
+                  <div className="db-champ-sub">
+                    <Link to={`/seasons/${view.prev.id}`} className="fm-label">{view.prev.descricao || view.prev.anoInicio}</Link>
+                    <span className="fm-muted" style={{ marginLeft: 'auto', fontSize: 11 }}>{view.prevChamps.length} títulos</span>
                   </div>
-                  <span className="font-bold text-lg bg-emerald-100 text-emerald-800 px-3 py-1 rounded-full">{row.count}</span>
-                </div>
-              ))}
-              {topTitulosNacionais.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
+                  {view.prevChamps.map((t) => champRow(t, true))}
+                </>
+              )}
             </div>
-          </AppCardContent>
-        </AppCard>
+          </section>
+        </div>
+      )}
 
-        {/* TÍTULOS INTERNACIONAIS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Globe className="w-5 h-5 text-cyan-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Títulos Internacionais</h3>
-              <p className="text-xs text-muted-foreground">Libertadores, Sula, Mundial, Recopa</p>
-            </div>
+      {tab === 'rebaixamentos' ? (
+        <div className="db-rel-grid">
+          <div className="flex flex-col gap-3">
+            {view.boards.filter((b) => b.group === 'rebaix').map((b) => <BoardPanel key={b.id} b={b} />)}
           </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topTitulosInternacionais.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-cyan-100 text-cyan-800 px-3 py-1 rounded-full">{row.count}</span>
-                </div>
-              ))}
-              {topTitulosInternacionais.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
+          <section className="fm-panel">
+            <div className="fm-panel-head">
+              <h3>Todos os rebaixamentos</h3>
+              <span className="fm-more">{view.relegations.length} quedas</span>
             </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* TÍTULOS POR SELEÇÃO */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Flag className="w-5 h-5 text-fuchsia-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Mais Títulos por Seleção</h3>
-              <p className="text-xs text-muted-foreground">Troféus conquistados com seleções</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topTitulosSelecao.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-fuchsia-100 text-fuchsia-800 px-3 py-1 rounded-full">{row.count}</span>
-                </div>
-              ))}
-              {topTitulosSelecao.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-      </div>
-
-      {/* ADDITIONAL RANKINGS ROW */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-        
-        {/* OS MAIS OFENSIVOS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Swords className="w-5 h-5 text-orange-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Os Mais Ofensivos</h3>
-              <p className="text-xs text-muted-foreground">Média de gols marcados (Min 20 jogos)</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topOfensivos.map((row, i) => (
-                <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-orange-100 text-orange-800 px-3 py-1 rounded-full">{row.media}</span>
-                </div>
-              ))}
-              {topOfensivos.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* OS RETRANQUEIROS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-zinc-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Os Retranqueiros</h3>
-              <p className="text-xs text-muted-foreground">Média de gols sofridos (Min 20 jogos)</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {topDefensivos.map((row, i) => (
-                <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-zinc-100 text-zinc-800 px-3 py-1 rounded-full">{row.media}</span>
-                </div>
-              ))}
-              {topDefensivos.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* PIOR APROVEITAMENTO */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-red-500" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Pior Aproveitamento</h3>
-              <p className="text-xs text-muted-foreground">Técnicos menos eficientes (Min 15 jogos)</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {piorAproveitamento.map((row, i) => (
-                <div key={row.coachId} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coachId}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-red-100 text-red-800 px-3 py-1 rounded-full">{row.aproveitamento}%</span>
-                </div>
-              ))}
-              {piorAproveitamento.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-        {/* OS MAIS RODADOS */}
-        <AppCard>
-          <div className="p-5 border-b bg-card flex items-center gap-2">
-            <Repeat className="w-5 h-5 text-indigo-400" />
-            <div>
-              <h3 className="text-lg font-bold tracking-tight">Os Mais Rodados</h3>
-              <p className="text-xs text-muted-foreground">Técnicos que passaram por mais clubes</p>
-            </div>
-          </div>
-          <AppCardContent className="p-0">
-            <div className="divide-y">
-              {maisRodados.map((row, i) => (
-                <div key={row.coach?.id} className="flex items-center justify-between p-4 hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-3">
-                    <span className="font-bold text-muted-foreground w-4 text-center">{i + 1}º</span>
-                    <Link to={`/coaches/${row.coach?.id}`} className="font-semibold text-foreground hover:text-primary transition-colors">
-                      {row.coach?.nome}
-                    </Link>
-                  </div>
-                  <span className="font-bold text-lg bg-indigo-100 text-indigo-800 px-3 py-1 rounded-full">{row.times} clubes</span>
-                </div>
-              ))}
-              {maisRodados.length === 0 && <div className="p-6 text-center text-muted-foreground text-sm">Sem dados suficientes.</div>}
-            </div>
-          </AppCardContent>
-        </AppCard>
-
-      </div>
+            {view.relegations.length === 0 ? (
+              <div className="fm-panel-body fm-muted">Nenhum rebaixamento registrado.</div>
+            ) : (
+              <div className="fm-table-scroll">
+                <table className="fm-table">
+                  <thead>
+                    <tr><th>Temporada</th><th>Técnico</th><th>Clube</th><th className="db-rel-hide">Competição</th></tr>
+                  </thead>
+                  <tbody>
+                    {view.relegations.map((r) => {
+                      const s = seasonById[r.seasonId];
+                      const c = coachById[r.coachId];
+                      const t = teamById[r.teamId];
+                      return (
+                        <tr key={r.id}>
+                          <td className="fm-num" style={{ textAlign: 'left' }}>{s ? <Link to={`/seasons/${s.id}`}>{s.descricao || s.anoInicio}</Link> : '—'}</td>
+                          <td>{c ? <Link to={`/coaches/${c.id}`}>{c.nome}</Link> : '—'}</td>
+                          <td>{t ? <Link to={teamPath(t)} className="db-rel-team"><Crest team={t} size={18} />{shortTeamName(t)}</Link> : '—'}</td>
+                          <td className="fm-muted db-rel-hide">{r.competition || '—'}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : (
+        <>
+          {tab === 'resumo' && <div className="db-section-label fm-label">Recordes</div>}
+          <Boards key={tab} boards={shownBoards} />
+        </>
+      )}
     </div>
   );
 }
+

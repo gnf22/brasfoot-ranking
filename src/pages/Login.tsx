@@ -58,7 +58,7 @@ export function Login() {
 
           <button
             onClick={handleLogin}
-            className="w-full bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-semibold transition-all shadow-sm hover:shadow-md active:scale-[0.98]"
+            className="w-full bg-[#1b212b] border border-[#262e3a] text-foreground hover:bg-[#212935] flex items-center justify-center gap-3 px-4 py-3 rounded-xl font-semibold transition-all shadow-sm hover:shadow-md active:scale-[0.98]"
           >
             <FaGoogle className="w-5 h-5 text-red-500" />
             Entrar com Google

@@ -6,7 +6,7 @@ export function AppCard({ className, children, ...props }: AppCardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border bg-card text-card-foreground shadow-sm",
+        "fm-panel text-card-foreground",
         className
       )}
       {...props}

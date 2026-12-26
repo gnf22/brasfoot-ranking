@@ -126,7 +126,7 @@ export function Seasons() {
                         </Link>
                       </td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${season.ativa ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                        <span className={`px-2 py-1 rounded text-[11px] font-semibold uppercase tracking-wide ${season.ativa ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                           {season.ativa ? 'Ativa' : 'Inativa'}
                         </span>
                       </td>
@@ -135,14 +135,14 @@ export function Seasons() {
                           <div className="flex justify-end gap-2">
                             <button 
                               onClick={() => handleOpenModal(season)}
-                              className="p-2 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                              className="p-2 text-blue-600 hover:bg-blue-500/10 rounded-md transition-colors"
                               title="Editar"
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button 
                               onClick={() => handleDelete(season.id)}
-                              className="p-2 text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                              className="p-2 text-red-600 hover:bg-red-500/10 rounded-md transition-colors"
                               title="Excluir"
                             >
                               <Trash2 className="w-4 h-4" />
@@ -165,7 +165,7 @@ export function Seasons() {
                         {season.descricao}
                       </Link>
                       <div className="flex items-center mt-1">
-                        <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${season.ativa ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                        <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${season.ativa ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
                           {season.ativa ? 'Ativa' : 'Inativa'}
                         </span>
                       </div>
@@ -175,13 +175,13 @@ export function Seasons() {
                       <div className="flex items-center gap-0.5 shrink-0 ml-1">
                         <button 
                           onClick={() => handleOpenModal(season)}
-                          className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-blue-600 hover:bg-blue-500/10 rounded-md transition-colors"
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button 
                           onClick={() => handleDelete(season.id)}
-                          className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                          className="p-1.5 text-muted-foreground hover:text-red-600 hover:bg-red-500/10 rounded-md transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

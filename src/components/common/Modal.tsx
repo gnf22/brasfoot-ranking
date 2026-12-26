@@ -25,13 +25,13 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-0">
       <div 
-        className="fixed inset-0 bg-background/80 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/60 transition-opacity"
         onClick={onClose}
       />
       
-      <div className="relative bg-card border shadow-lg sm:rounded-lg w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="flex items-center justify-between p-4 border-b">
-          <h2 className="text-lg font-semibold">{title}</h2>
+      <div className="fm-panel relative w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,.6)]">
+        <div className="fm-panel-head justify-between">
+          <h3>{title}</h3>
           <button 
             onClick={onClose}
             className="p-1 rounded-md hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"

@@ -217,7 +217,7 @@ export function SeasonDetails() {
                           ) : (
                             <div className="flex flex-wrap gap-1">
                               {summary.competitions.map((c, i) => (
-                                <span key={i} className="inline-flex items-center gap-1 bg-yellow-100 text-yellow-800 px-1 py-0.5 rounded text-[9px] font-semibold" title={c.nome}>
+                                <span key={i} className="inline-flex items-center gap-1 bg-amber-400/15 text-amber-300 px-1 py-0.5 rounded text-[9px] font-semibold" title={c.nome}>
                                   {c.logoTrofeu ? (
                                     <img src={c.logoTrofeu} alt="Troféu" className="w-3 h-3 object-contain" />
                                   ) : (
@@ -283,7 +283,7 @@ export function SeasonDetails() {
                     {summary.competitions.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 pl-11 mt-1">
                         {summary.competitions.map((c, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded text-[10px] font-semibold" title={c.nome}>
+                          <span key={i} className="inline-flex items-center gap-1 bg-amber-400/15 text-amber-300 px-1.5 py-0.5 rounded text-[10px] font-semibold" title={c.nome}>
                             {c.logoTrofeu ? (
                               <img src={c.logoTrofeu} alt="Troféu" className="w-3 h-3 object-contain" />
                             ) : (
