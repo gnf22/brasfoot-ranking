@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
-import { FileUp, Plus, X, AlertTriangle } from 'lucide-react';
+import { FileUp, Plus, X, AlertTriangle, Users } from 'lucide-react';
 import { Crest, CompLogo, Panel, PageHead, Wdl, Rate, fmt, initials } from '../components/fm';
 import { usePageCrumbs } from '../layouts/PageMeta';
 import { sharedQueries } from '../data/sharedQueries';
 import {
-  parseTemporada, buscarDonosFutnews, lerLigacoes, candidatosClube, sugestaoCompeticao, norm,
+  parseTemporada, buscarDonosFutnews, lerLigacoes, lerCompetidoresFutnews, salvarCompetidoresFutnews, parseCompetidores, candidatosClube, sugestaoCompeticao, norm,
   numeros, aprov, montarPlano, gravarPlano,
   type TemporadaJson, type Passagem, type Base, type Escolhas, type Ligacoes, type DonoFutnews,
 } from '../services/seasonImport';
@@ -38,6 +38,29 @@ export function ImportSeason() {
   const relegations = useQuery(sharedQueries.relegations);
   const donosQ = useQuery({ queryKey: ['futnews-donos'], queryFn: buscarDonosFutnews, staleTime: 5 * 60_000 });
   const ligQ = useQuery({ queryKey: ['import-links'], queryFn: lerLigacoes, staleTime: Infinity });
+  const compQ = useQuery({ queryKey: ['futnews-competidores'], queryFn: lerCompetidoresFutnews, staleTime: 5 * 60_000 });
+  const compRef = useRef<HTMLInputElement>(null);
+
+  async function importarCompetidores(files: FileList | null) {
+    if (!files?.length) return;
+    try {
+      const arqs = await Promise.all([...files].map(async (f) => parseCompetidores(await f.text())));
+      await salvarCompetidoresFutnews(arqs);
+      await Promise.all([qc.invalidateQueries({ queryKey: ['futnews-competidores'] }), qc.invalidateQueries({ queryKey: ['futnews-donos'] })]);
+      toast.success(`Competidores importados: ${arqs.map((a) => `${a.nome} ${a.temporada} (${a.competidores.length})`).join(', ')}`);
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+  const blocosComp = Object.values(compQ.data ?? {}).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const infoComp = (
+    <div className="imp-drop-s">
+      <b>Competidores do FutNews:</b>{' '}
+      {blocosComp.length
+        ? blocosComp.map((b) => `${b.nome} ${b.temporada} (${b.competidores.filter((c) => c.dono).length} com técnico)`).join(' · ')
+        : <>nenhum importado ainda. No FutNews (admin), use <b>Exportar competidores</b> em Clubes, Copa do Mundo e Euro & Copa América, e importe os arquivos aqui.</>}
+    </div>
+  );
 
   const base: Base | null = useMemo(() => {
     const all = [coaches, teams, competitions, seasons, coachTeams, coachTitles, teamTitles, relegations];
@@ -183,9 +206,15 @@ export function ImportSeason() {
 
   const head = (
     <PageHead title="Importar temporada" subtitle="Traga a temporada do Brasfoot: arquivo .json gerado pela versão ADM do jogo"
-      actions={<button type="button" className="fm-btn" onClick={() => inputRef.current?.click()} disabled={!pronto}><FileUp size={14} />{arquivo ? 'Trocar arquivo' : 'Escolher arquivo'}</button>} />
+      actions={<>
+        <button type="button" className="fm-btn" onClick={() => compRef.current?.click()} title="Arquivos competidores_*.json do FutNews (pode escolher vários)"><Users size={14} />Importar competidores</button>
+        <button type="button" className="fm-btn" onClick={() => inputRef.current?.click()} disabled={!pronto}><FileUp size={14} />{arquivo ? 'Trocar arquivo' : 'Escolher arquivo'}</button>
+      </>} />
   );
-  const input = <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) abrir(f); e.target.value = ''; }} />;
+  const input = <>
+    <input ref={inputRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) abrir(f); e.target.value = ''; }} />
+    <input ref={compRef} type="file" accept=".json,application/json" multiple hidden onChange={(e) => { importarCompetidores(e.target.files); e.target.value = ''; }} />
+  </>;
 
   if (!t || !plano) {
     return (
@@ -196,7 +225,8 @@ export function ImportSeason() {
           <div>
             <div className="imp-drop-t">{pronto ? 'Arraste aqui o temporada_ANO.json ou clique em Escolher arquivo' : 'Carregando o ranking e os donos dos clubes no FutNews…'}</div>
             <div className="imp-drop-s">No jogo (versão ADM), tela de resultados → <b>Exportar temporada</b>. O arquivo fica na pasta <b>exportacoes</b> do jogo.</div>
-            {donosQ.isError && <div className="imp-err">Não consegui ler o FutNews: {(donosQ.error as Error).message}</div>}
+            {infoComp}
+            {donosQ.isError && <div className="imp-err">Não consegui ler os competidores do FutNews: {(donosQ.error as Error).message}</div>}
             {erro && <div className="imp-err">{erro}</div>}
           </div>
         </section>

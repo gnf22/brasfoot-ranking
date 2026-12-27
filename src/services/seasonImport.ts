@@ -43,51 +43,63 @@ export function parseTemporada(text: string): TemporadaJson {
   return j;
 }
 
-// ------------------------------------------------------------------ FutNews (só leitura, API pública)
+// ------------------------------------------------------------------ FutNews: competidores importados por arquivo
+//
+// O FutNews não deixa mais ler o banco sem login. O admin baixa lá "Exportar competidores"
+// (clubes, Copa do Mundo, Euro, Copa América) e importa os arquivos aqui; ficam guardados
+// em import_links/futnews_competidores, um bloco por competição.
 
 export interface DonoFutnews {
   clube: string; selecao: boolean; dono: string; ownerId: string;
   logo: string | null; cor: string | null; cor2: string | null;
 }
 
-const FUTNEWS = 'https://firestore.googleapis.com/v1/projects/futnews-brasfoot/databases/(default)/documents/';
-
-type FsValue = { stringValue?: string; booleanValue?: boolean; integerValue?: string; doubleValue?: number; nullValue?: null };
-const val = (f?: FsValue) => (f ? f.stringValue ?? f.booleanValue ?? (f.integerValue != null ? Number(f.integerValue) : f.doubleValue ?? null) : null);
-
-async function lerColecao(nome: string): Promise<{ id: string; f: Record<string, unknown> }[]> {
-  const out: { id: string; f: Record<string, unknown> }[] = [];
-  let token = '';
-  for (let i = 0; i < 20; i++) {
-    const res = await fetch(`${FUTNEWS}${nome}?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
-    if (!res.ok) throw new Error(`FutNews respondeu ${res.status} ao ler ${nome}`);
-    const body = await res.json();
-    for (const d of body.documents ?? []) {
-      const f: Record<string, unknown> = {};
-      for (const [k, v] of Object.entries(d.fields ?? {})) f[k] = val(v as FsValue);
-      out.push({ id: String(d.name).split('/').pop()!, f });
-    }
-    if (!body.nextPageToken) break;
-    token = body.nextPageToken;
-  }
-  return out;
+export interface CompetidoresFutnews {
+  competicao: string;
+  nome: string;
+  temporada: number;
+  exportadoEm: string;
+  competidores: (Omit<DonoFutnews, 'dono' | 'ownerId'> & { dono: string | null; ownerId: string | null; grupo?: string; divisao?: string })[];
 }
 
-/** Donos atuais dos clubes e seleções no FutNews. */
+const COMPETIDORES_REF = () => doc(db, 'import_links', 'futnews_competidores');
+
+/** Lê e confere um competidores_*.json exportado pelo FutNews. */
+export function parseCompetidores(texto: string): CompetidoresFutnews {
+  let j: Record<string, unknown>;
+  try { j = JSON.parse(texto); } catch { throw new Error('O arquivo não é um JSON válido.'); }
+  if (j.tipo !== 'brasfoot-futnews-competidores' || !Array.isArray(j.competidores)) {
+    throw new Error('Este não é um arquivo de competidores do FutNews (botão "Exportar competidores").');
+  }
+  return {
+    competicao: String(j.competicao), nome: String(j.nome ?? j.competicao), temporada: Number(j.temporada),
+    exportadoEm: String(j.exportadoEm ?? ''), competidores: j.competidores as CompetidoresFutnews['competidores'],
+  };
+}
+
+export async function lerCompetidoresFutnews(): Promise<Record<string, CompetidoresFutnews>> {
+  const s = await getDoc(COMPETIDORES_REF());
+  return s.exists() ? (s.data() as Record<string, CompetidoresFutnews>) : {};
+}
+
+/** guarda cada arquivo no bloco da sua competição (substitui o anterior da mesma competição) */
+export async function salvarCompetidoresFutnews(arqs: CompetidoresFutnews[]) {
+  const novos = Object.fromEntries(arqs.map((a) => [a.competicao, a]));
+  await setDoc(COMPETIDORES_REF(), JSON.parse(JSON.stringify(novos)), { merge: true });
+}
+
+/** Donos dos clubes e seleções, juntando todas as competições importadas. */
 export async function buscarDonosFutnews(): Promise<DonoFutnews[]> {
-  const [teams, nats, users] = await Promise.all([lerColecao('teams'), lerColecao('national_teams'), lerColecao('users')]);
-  const nomeDe = Object.fromEntries(users.map((u) => [u.id, (u.f.name as string) || (u.f.displayName as string) || '']));
+  const blocos = Object.values(await lerCompetidoresFutnews());
   const out: DonoFutnews[] = [];
-  for (const [list, selecao] of [[teams, false], [nats, true]] as const) {
-    for (const t of list) {
-      const ownerId = t.f.ownerId as string | null;
-      if (!ownerId) continue;
-      const dono = nomeDe[ownerId] || (t.f.ownerName as string) || '';
-      if (!dono) continue;
-      out.push({
-        clube: String(t.f.name ?? ''), selecao, dono, ownerId,
-        logo: (t.f.logoUrl as string) || null, cor: (t.f.color as string) || null, cor2: (t.f.secondaryColor as string) || null,
-      });
+  const visto = new Set<string>();
+  for (const b of blocos) {
+    for (const c of b.competidores ?? []) {
+      if (!c.dono || !c.ownerId) continue;
+      const k = `${c.selecao ? 's' : 'c'}|${norm(c.clube)}`;
+      if (visto.has(k)) continue;
+      visto.add(k);
+      out.push({ clube: c.clube, selecao: !!c.selecao, dono: c.dono, ownerId: c.ownerId, logo: c.logo ?? null, cor: c.cor ?? null, cor2: c.cor2 ?? null });
     }
   }
   return out;
