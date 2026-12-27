@@ -1,0 +1,258 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Importar temporada</title><link rel="stylesheet" href="base.css">
+<style>
+.steps { display: flex; gap: 0; margin: 4px 0 16px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.step { flex: 1; display: flex; align-items: center; gap: 10px; padding: 11px 16px; border-right: 1px solid var(--line-soft); color: var(--text-3); font-size: 12.5px; }
+.step:last-child { border-right: 0; }
+.step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--num); border: 1px solid var(--line); }
+.step.done { color: var(--text-2); }
+.step.done .n { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+.step.on { color: var(--text); background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+.step.on .n { border-color: var(--accent); color: var(--accent); }
+.step small { display: block; font-size: 11px; color: var(--text-3); margin-top: 1px; }
+
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+
+.file { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 14px; }
+.file .ico { width: 40px; height: 48px; border: 1px solid var(--line); border-radius: 3px; display: grid; place-items: end center; padding-bottom: 6px; font: 700 9px var(--num); color: var(--accent); background: linear-gradient(180deg, #1c232e, #151a22); position: relative; }
+.file .ico:before { content: ""; position: absolute; top: -1px; right: -1px; border-left: 11px solid var(--line); border-bottom: 11px solid var(--line); border-top: 11px solid var(--bg); border-right: 11px solid var(--bg); }
+.file .name { font: 600 15px var(--num); }
+.file .sub { color: var(--text-3); font-size: 12px; margin-top: 3px; }
+.facts { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--line-soft); background: var(--panel-2); }
+.fact { padding: 10px 14px; border-right: 1px solid var(--line-soft); }
+.fact:last-child { border-right: 0; }
+.fact .label { font: 600 10px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); }
+.fact .v { font: 600 22px/1.15 var(--num); margin-top: 2px; }
+.warn { display: flex; gap: 10px; padding: 10px 14px; border-top: 1px solid rgba(231,163,60,.25); background: rgba(231,163,60,.08); color: #f1c47e; font-size: 12.5px; line-height: 1.45; }
+.warn b { color: #ffd89a; }
+.warn svg { flex: none; width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; margin-top: 1px; }
+
+.map { table-layout: fixed; width: 100%; }
+.map td { vertical-align: middle; }
+.game-name { font: 600 14px var(--num); }
+.game-name small { display: block; font: 500 11px var(--sans); color: var(--text-3); margin-top: 2px; }
+.arrow { color: var(--text-3); text-align: center; width: 28px; }
+.select { box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 3px; background: #121720; font-size: 12.5px; }
+.select .caret { margin-left: auto; color: var(--text-3); }
+.select.empty { color: var(--text-3); border-style: dashed; }
+.select.ok { border-color: rgba(60,207,110,.45); }
+.select.ask { border-color: rgba(231,163,60,.6); }
+.hint { font-size: 11px; color: var(--text-3); margin-top: 4px; }
+.hint.ok { color: var(--accent); }
+.hint.ask { color: var(--amber); }
+.stints { display: flex; flex-direction: column; gap: 6px; }
+.stint { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; }
+.stint .when { color: var(--text-3); font-size: 11px; }
+.stint .nums { font: 600 12.5px var(--num); color: var(--text-2); white-space: nowrap; }
+.stint .nums b { color: var(--text); }
+.sit { font: 600 10px var(--sans); letter-spacing: .5px; text-transform: uppercase; padding: 2px 6px; border-radius: 2px; margin-left: 6px; }
+.sit.up { background: rgba(79,155,232,.14); color: #8cc1f5; }
+.sit.stay { background: rgba(255,255,255,.05); color: var(--text-3); }
+.sit.down { background: rgba(224,82,79,.14); color: var(--red); }
+.sit.champ { background: rgba(226,181,74,.14); color: var(--gold); }
+
+.sec-title { display: flex; align-items: center; gap: 8px; padding: 9px 14px 6px; font: 600 10.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); border-top: 1px solid var(--line-soft); }
+.sec-title:first-child { border-top: 0; }
+.sec-title .count { margin-left: auto; font: 600 11px var(--num); color: var(--text-2); letter-spacing: 0; }
+.wline { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 7px 14px; border-top: 1px solid var(--line-soft); font-size: 12.5px; }
+.wline .op { font: 700 10px var(--num); width: 18px; height: 18px; border-radius: 2px; display: grid; place-items: center; }
+.op.add { background: var(--accent-bg); color: var(--accent); }
+.op.upd { background: rgba(79,155,232,.14); color: #8cc1f5; }
+.op.skip { background: rgba(255,255,255,.05); color: var(--text-3); }
+.wline .r { color: var(--text-3); font-size: 11.5px; }
+.wline.none { color: var(--text-3); grid-template-columns: 1fr; font-size: 12px; }
+.save-bar { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); background: var(--panel-2); }
+.save-bar .muted { font-size: 12px; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); padding: 10px 14px; border-top: 1px solid var(--line-soft); }
+.check i { width: 15px; height: 15px; border-radius: 3px; background: var(--accent-2); display: grid; place-items: center; color: #fff; font: 700 10px var(--sans); font-style: normal; }
+
+.h2h-head { display: grid; grid-template-columns: 1fr 70px 70px 70px 90px; }
+.empty-h2h { padding: 22px 14px; text-align: center; color: var(--text-3); font-size: 12.5px; line-height: 1.5; }
+.empty-h2h b { color: var(--text-2); }
+.note { padding: 12px 14px; font-size: 12.5px; color: var(--text-2); line-height: 1.5; }
+.note b { color: var(--text); }
+.avatar-s { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 9px var(--num); background: #1e2531; border: 1px solid var(--accent-2); color: var(--text); }
+.kbd { font: 600 11px var(--num); padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--text-2); }
+</style></head><body>
+<template id="page">
+  <div class="page-head">
+    <div>
+      <h1>Importar temporada</h1>
+      <p>Traga a temporada do Brasfoot: arquivo .json gerado pela versão ADM do jogo</p>
+    </div>
+  </div>
+
+  <div class="steps">
+    <div class="step done"><span class="n">✓</span><div>Arquivo<small>temporada lida</small></div></div>
+    <div class="step on"><span class="n">2</span><div>Técnicos<small>quem é quem no ranking</small></div></div>
+    <div class="step"><span class="n">3</span><div>Clubes e competições<small>nomes do jogo → cadastro</small></div></div>
+    <div class="step"><span class="n">4</span><div>Conferir e gravar<small>o que vai mudar</small></div></div>
+  </div>
+
+  <div class="cols2">
+    <div class="stack">
+      <section class="panel" id="arquivo"></section>
+      <section class="panel" id="tecnicos"></section>
+      <section class="panel" id="nomes"></section>
+    </div>
+    <div class="stack">
+      <section class="panel" id="gravar"></section>
+      <section class="panel" id="futnews"></section>
+      <section class="panel" id="h2h"></section>
+    </div>
+  </div>
+</template>
+<script src="data/dados.js"></script>
+<script src="data/temporada_2027.js"></script>
+<script src="kit.js"></script>
+<script>
+const T = window.TEMPORADA, D = KIT.D;
+KIT.shell({ active: 'settings', crumbs: ['Admin', 'Importar temporada'] });
+const br = (iso) => iso ? iso.split('-').reverse().join('/') : '';
+const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
+// ---------------------------------------------------------------- ligação de nomes (mesma regra da implementação)
+// clube: o nome do jogo aparece inteiro no nome do ranking ("Palmeiras" → "Sociedade Esportiva Palmeiras")
+function clubCandidates(nome) {
+  const n = norm(nome);
+  const all = D.teams.filter((t) => t.tipo !== 'Selecao' && (' ' + norm(t.nome) + ' ').includes(' ' + n + ' '));
+  const exato = all.filter((t) => norm(t.nome) === n);
+  return exato.length ? exato : all;
+}
+// competições: palavras do jogo traduzidas para o cadastro
+const COMP_ALIAS = [
+  [/brasileirao serie a/, 'Campeonato Brasileiro Série A'], [/brasileirao serie b/, 'Campeonato Brasileiro Série B'],
+  [/libertadores/, 'Copa Libertadores da América'], [/sudamericana|sul americana/, 'Copa Sul-Americana'],
+  [/recopa/, 'Recopa Sul-Americana'], [/^copa do brasil/, 'Copa do Brasil'], [/supercopa do brasil/, 'Supercopa do Brasil'],
+  [/mundial de clubes|club world cup/, 'Copa do Mundo de Clubes da FIFA'], [/intercontinental/, 'Copa Intercontinental da FIFA'],
+  [/^copa do mundo$/, 'Copa do Mundo'], [/eurocopa|^euro/, 'Eurocopa'], [/copa america/, 'Copa América'], [/finalissima/, 'Finalíssima'],
+];
+function compMatch(nome) {
+  const n = norm(nome);
+  for (const [re, alvo] of COMP_ALIAS) if (re.test(n)) return D.competitions.find((c) => c.nome === alvo) || null;
+  return null;
+}
+
+const coach = T.tecnicos[0];
+const gustavo = D.coaches.find((c) => c.nome === 'Gustavo Nascimento');
+
+// ---------------------------------------------------------------- 1. arquivo
+const humanos = T.tecnicos.length, comCampeao = T.campeoes.length;
+const noRanking = T.campeoes.filter((c) => compMatch(c.competicao)).length;
+document.getElementById('arquivo').innerHTML = `
+  <div class="panel-head"><h3>Arquivo</h3><span class="more">trocar arquivo</span></div>
+  <div class="file">
+    <div class="ico">JSON</div>
+    <div><div class="name">temporada_${T.ano}.json</div><div class="sub">Exportado do jogo em ${br(T.dataNoJogo)} · formato ${T.formato} v${T.versao}</div></div>
+    <span class="tag">Temporada ${T.ano}</span>
+  </div>
+  <div class="facts">
+    <div class="fact"><div class="label">Técnicos humanos</div><div class="v">${humanos}</div></div>
+    <div class="fact"><div class="label">Passagens</div><div class="v">${T.tecnicos.reduce((a, t) => a + t.passagens.length, 0)}</div></div>
+    <div class="fact"><div class="label">Campeões no arquivo</div><div class="v">${comCampeao}</div></div>
+    <div class="fact"><div class="label">Valem no ranking</div><div class="v">${noRanking}</div></div>
+    <div class="fact"><div class="label">Confrontos diretos</div><div class="v">${T.confrontos.length}</div></div>
+  </div>
+  ${T.temporadaCompleta ? '' : `<div class="warn"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
+    <div><b>A temporada ainda não terminou no jogo</b> (exportado em ${br(T.dataNoJogo)}, ainda há jogos no calendário). Dá para importar agora e importar de novo no fim: o ranking substitui os números de ${T.ano} em vez de somar duas vezes. Os campeões que ainda não saíram (como a Série A) entram na segunda importação.</div></div>`}`;
+
+// ---------------------------------------------------------------- 2. técnicos
+const sitCls = { 'Promovido': 'up', 'Permaneceu': 'stay', 'Rebaixado': 'down', 'Campeão': 'champ' };
+const stintHtml = (p) => {
+  const cands = clubCandidates(p.clube);
+  const team = cands.length === 1 ? cands[0] : null;
+  const liga = p.ligas[0];
+  const per = p.inicio ? (p.fim ? `${br(p.inicio)} a ${br(p.fim)}` : `desde ${br(p.inicio)}`) : 'temporada toda';
+  return `<div class="stint">${KIT.crest(team)}<div>${p.clube}<span class="when"> · ${per}</span>${liga ? `<div class="when">${liga.competicao}: ${liga.posicao}º de ${liga.de}<span class="sit ${sitCls[liga.situacao]}">${liga.situacao}</span></div>` : ''}</div>
+    <div class="nums"><b>${p.jogos}</b> J · ${KIT.wdl(p.vitorias, p.empates, p.derrotas)} · ${p.golsMarcados}–${p.golsSofridos}</div></div>`;
+};
+document.getElementById('tecnicos').innerHTML = `
+  <div class="panel-head"><h3>Técnicos do jogo → técnicos do ranking</h3><span class="more">${humanos} técnico${humanos > 1 ? 's' : ''} humano${humanos > 1 ? 's' : ''} no save</span></div>
+  <table class="table map">
+    <thead><tr><th style="width:150px">No jogo</th><th>Passagens em ${T.ano}</th><th style="width:28px"></th><th style="width:250px">No ranking</th></tr></thead>
+    <tbody>${T.tecnicos.map((t) => `
+      <tr>
+        <td><div class="game-name">${t.nome}<small>clube atual: ${t.clubeAtual || '—'}</small></div></td>
+        <td><div class="stints">${t.passagens.map(stintHtml).join('')}</div></td>
+        <td class="arrow">→</td>
+        <td>
+          <div class="select ok"><span class="avatar-s">${KIT.initials(gustavo.nome)}</span>${gustavo.nome}<span class="caret">▾</span></div>
+          <div class="hint">Escolhido por você · fica guardado para as próximas importações</div>
+        </td>
+      </tr>`).join('')}
+    </tbody>
+  </table>
+  <div class="note">A lista oferece os ${D.coaches.length} técnicos do ranking, <b>"Criar técnico novo"</b> e <b>"Não importar"</b>. Quando o clube do técnico no jogo tem dono no FutNews, o dono já vem sugerido.</div>`;
+
+// ---------------------------------------------------------------- 3. clubes e competições
+const clubes = [...new Set(T.tecnicos.flatMap((t) => t.passagens.map((p) => p.clube)))];
+const campeoesRanking = T.campeoes.filter((c) => compMatch(c.competicao));
+const clubesTitulo = [...new Set(campeoesRanking.map((c) => c.campeao).filter(Boolean))];
+const todosClubes = [...new Set([...clubes, ...clubesTitulo])];
+const comps = [...new Set([...T.tecnicos.flatMap((t) => t.passagens.flatMap((p) => p.ligas.map((l) => l.competicao))), ...campeoesRanking.map((c) => c.competicao)])];
+const clubRow = (nome) => {
+  const c = clubCandidates(nome);
+  const uso = clubes.includes(nome) ? 'passagem de técnico' : 'campeão';
+  let sel, hint;
+  if (c.length === 1) { sel = `<div class="select ok">${KIT.crest(c[0])}${c[0].nome}<span class="caret">▾</span></div>`; hint = `<div class="hint ok">Encontrado pelo nome</div>`; }
+  else if (c.length > 1) { sel = `<div class="select ask">Escolha: ${c.map((x) => x.nome).join(' ou ')}<span class="caret">▾</span></div>`; hint = `<div class="hint ask">${c.length} clubes com esse nome no cadastro</div>`; }
+  else { sel = `<div class="select empty">Não cadastrado: criar "${nome}"<span class="caret">▾</span></div>`; hint = `<div class="hint">Cria o clube com o escudo e as cores do FutNews, se ele existir lá</div>`; }
+  return `<tr><td><div class="game-name">${nome}<small>${uso}</small></div></td><td class="arrow">→</td><td>${sel}${hint}</td></tr>`;
+};
+const compRow = (nome) => {
+  const c = compMatch(nome);
+  return `<tr><td><div class="game-name">${nome}</div></td><td class="arrow">→</td><td>${c ? `<div class="select ok">${KIT.compLogo(c, 18)}${c.nome}<span class="caret">▾</span></div>` : `<div class="select empty">Fora do ranking (só a passagem conta)<span class="caret">▾</span></div>`}</td></tr>`;
+};
+document.getElementById('nomes').innerHTML = `
+  <div class="panel-head"><h3>Clubes e competições</h3><span class="more">só os que o ranking usa</span></div>
+  <div class="sec-title">Clubes <span class="count">${todosClubes.length}</span></div>
+  <table class="table map"><colgroup><col style="width:160px"><col style="width:28px"><col></colgroup><tbody>${todosClubes.map(clubRow).join('')}</tbody></table>
+  <div class="sec-title">Competições <span class="count">${comps.length}</span></div>
+  <table class="table map"><colgroup><col style="width:160px"><col style="width:28px"><col></colgroup><tbody>${comps.map(compRow).join('')}</tbody></table>
+  <div class="check"><i>✓</i>Lembrar estas ligações nas próximas importações</div>`;
+
+// ---------------------------------------------------------------- 4. conferir e gravar
+const season = D.seasons.find((s) => s.ano === T.ano);
+const line = (op, txt, r = '') => `<div class="wline"><span class="op ${op}">${op === 'add' ? '+' : op === 'upd' ? '↻' : '–'}</span><span>${txt}</span><span class="r">${r}</span></div>`;
+const passLines = T.tecnicos.flatMap((t) => t.passagens.map((p) => {
+  const c = clubCandidates(p.clube);
+  return line('add', `${gustavo.nome} · ${c.length === 1 ? c[0].nome : p.clube}`, `${T.ano}: ${p.jogos} J, ${p.vitorias}V ${p.empates}E ${p.derrotas}D, ${p.golsMarcados}–${p.golsSofridos}`);
+}));
+const teamTitleLines = campeoesRanking.map((c) => {
+  const cand = clubCandidates(c.campeao);
+  const comp = compMatch(c.competicao);
+  return cand.length === 1 ? line('add', `${cand[0].nome}`, comp.nome) : line('skip', `${c.campeao}`, `${comp.nome} · ${cand.length ? 'escolher o clube' : 'clube fora do cadastro'}`);
+});
+const coachTitles = T.tecnicos.flatMap((t) => t.titulos.filter((x) => compMatch(x.competicao)));
+const rebaix = T.tecnicos.flatMap((t) => t.passagens.filter((p) => p.ligas.some((l) => l.situacao === 'Rebaixado')));
+document.getElementById('gravar').innerHTML = `
+  <div class="panel-head"><h3>O que vai ser gravado</h3></div>
+  <div class="sec-title">Temporada</div>
+  ${season ? line('upd', `Temporada ${T.ano}`, 'já existe') : line('add', `Temporada ${T.ano}`, 'nova')}
+  <div class="sec-title">Passagens de técnicos <span class="count">${passLines.length}</span></div>
+  ${passLines.join('')}
+  <div class="sec-title">Títulos de técnicos <span class="count">${coachTitles.length}</span></div>
+  ${coachTitles.length ? '' : '<div class="wline none">Nenhum técnico humano ganhou competição do ranking em ' + T.ano + ' (até agora)</div>'}
+  <div class="sec-title">Títulos de clubes <span class="count">${teamTitleLines.length}</span></div>
+  ${teamTitleLines.join('')}
+  <div class="sec-title">Rebaixamentos de técnicos <span class="count">${rebaix.length}</span></div>
+  ${rebaix.length ? '' : '<div class="wline none">Nenhum</div>'}
+  <div class="sec-title">Confrontos diretos <span class="count">${T.confrontos.length}</span></div>
+  ${T.confrontos.length ? '' : '<div class="wline none">Nenhum jogo entre dois técnicos humanos neste save</div>'}
+  <div class="save-bar"><span class="btn primary">Gravar no ranking</span><span class="muted">Importar de novo a mesma temporada substitui, não duplica.</span></div>`;
+
+// ---------------------------------------------------------------- FutNews (item 3)
+document.getElementById('futnews').innerHTML = `
+  <div class="panel-head"><h3>Cadastros do FutNews</h3></div>
+  <div class="note">Puxa do FutNews os <b>técnicos</b> (usuários) e os <b>clubes</b> (nome, escudo e cores) que ainda não existem no ranking. Mostra a lista antes de criar; nada é apagado.</div>
+  <div class="save-bar"><span class="btn">Buscar no FutNews</span><span class="muted">Usado também para sugerir o técnico de cada clube.</span></div>`;
+
+// ---------------------------------------------------------------- confrontos diretos (ficha do técnico)
+document.getElementById('h2h').innerHTML = `
+  <div class="panel-head"><h3>Confrontos diretos · ficha do técnico</h3></div>
+  <table class="table"><thead><tr><th>Adversário</th><th class="num">J</th><th class="num">V-E-D</th><th class="num">Gols</th><th class="num">Últ.</th></tr></thead></table>
+  <div class="empty-h2h">Nova seção na ficha de cada técnico: retrospecto contra cada outro técnico humano, somando todas as temporadas importadas. Cada jogo guarda data, competição, clubes, placar e pênaltis.<br><br><b>Este save tem só um técnico humano</b>, então não há confronto para mostrar aqui.</div>`;
+</script>
+</body></html>
