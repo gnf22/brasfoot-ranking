@@ -9,6 +9,7 @@ import {
   coachTitleRepository,
   coachRelegationRepository,
   teamTitleRepository,
+  confrontosRepository,
 } from '../repositories';
 
 /**
@@ -26,6 +27,7 @@ export const sharedQueries = {
   coachTitles: { queryKey: ['coach-titles'], queryFn: () => coachTitleRepository.getAll() },
   relegations: { queryKey: ['team-relegations'], queryFn: () => coachRelegationRepository.getAll() },
   teamTitles: { queryKey: ['team-titles'], queryFn: () => teamTitleRepository.getAll() },
+  confrontos: { queryKey: ['confrontos'], queryFn: () => confrontosRepository.getAll() },
 } as const;
 
 /** Busca pelo cache: só vai ao Firestore se a coleção ainda não foi carregada ou foi invalidada. */

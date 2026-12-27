@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, BarChart3, User, Shield, Globe, Trophy, Calendar, Settings, X, LogOut } from 'lucide-react';
+import { LayoutDashboard, BarChart3, User, Shield, Globe, Trophy, Calendar, Settings, X, LogOut, FileUp } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useSiteData } from '../../hooks/useSiteData';
@@ -24,7 +24,10 @@ export function Sidebar({ isOpen, onClose }: { isOpen?: boolean; onClose?: () =>
       { icon: Trophy, label: 'Competições', path: '/competitions', count: data?.competitions.length },
       { icon: Calendar, label: 'Temporadas', path: '/seasons', count: data?.seasons.length },
     ]],
-    ['Admin', [{ icon: Settings, label: 'Configurações', path: '/settings', admin: true }]],
+    ['Admin', [
+      { icon: FileUp, label: 'Importar temporada', path: '/import', admin: true },
+      { icon: Settings, label: 'Configurações', path: '/settings', admin: true },
+    ]],
   ];
 
   return (

@@ -12,6 +12,7 @@ import { CompetitionRanking } from '../pages/CompetitionRanking';
 import { Seasons } from '../pages/Seasons';
 import { SeasonDetails } from '../pages/SeasonDetails';
 import { Settings } from '../pages/Settings';
+import { ImportSeason } from '../pages/ImportSeason';
 import { Ranking } from '../pages/Ranking';
 import { NationalTeams } from '../pages/NationalTeams';
 import { NationalTeamDetails } from '../pages/NationalTeamDetails';
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
       { path: 'national-teams', element: <NationalTeams /> },
       { path: 'national-teams/:id', element: <NationalTeamDetails /> },
       { path: 'settings', element: <AdminRoute><Settings /></AdminRoute> },
+      { path: 'import', element: <AdminRoute><ImportSeason /></AdminRoute> },
       { path: 'ranking', element: <Ranking /> },
     ],
   },

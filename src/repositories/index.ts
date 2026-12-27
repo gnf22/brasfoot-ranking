@@ -8,3 +8,4 @@ export * from './coachTitleRepository';
 export * from './rankingCoachRepository';
 export * from './coachRelegationRepository';
 export * from './teamTitleRepository';
+export * from './confrontosRepository';

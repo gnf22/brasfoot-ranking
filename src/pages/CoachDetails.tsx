@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
@@ -11,6 +11,8 @@ import { CoachTeamForm } from '../components/forms/CoachTeamForm';
 import { CoachTitleForm } from '../components/forms/CoachTitleForm';
 import { CoachRelegationForm } from '../components/forms/CoachRelegationForm';
 import { CoachCardModal } from '../components/CoachCardModal';
+import { CoachHeadToHead, useConfrontosDoTecnico } from '../components/CoachHeadToHead';
+import { sharedQueries } from '../data/sharedQueries';
 import { Crest, Trophy, Rate, Wdl, Panel, Tabs, fmt, initials, aproveitamento, shortTeamName, rateColor } from '../components/fm';
 import { useSiteData } from '../hooks/useSiteData';
 import type { SiteData, RankingRow } from '../hooks/useSiteData';
@@ -26,12 +28,13 @@ import './coach-details.css';
 
 /* ---------------- Dados derivados ---------------- */
 
-type TabId = 'geral' | 'carreira' | 'titulos' | 'selecoes';
+type TabId = 'geral' | 'carreira' | 'titulos' | 'selecoes' | 'confrontos';
 const TABS: { id: TabId; label: string }[] = [
   { id: 'geral', label: 'Visão geral' },
   { id: 'carreira', label: 'Carreira' },
   { id: 'titulos', label: 'Títulos' },
   { id: 'selecoes', label: 'Seleções' },
+  { id: 'confrontos', label: 'Confrontos diretos' },
 ];
 
 type Pass = CoachTeam & { team?: Team; ini: number; fim: number; j: number; v: number; e: number; d: number; gp: number; gc: number; aprov: number; nat: boolean };
@@ -203,6 +206,8 @@ export function CoachDetails() {
   usePageCrumbs('Técnicos', coach?.nome);
 
   const [tab, setTab] = useState<TabId>('geral');
+  const confrontos = useQuery(sharedQueries.confrontos);
+  const duelos = useConfrontosDoTecnico(id, confrontos.data);
 
   // Modais
   const [isCoachModalOpen, setIsCoachModalOpen] = useState(false);
@@ -789,6 +794,11 @@ export function CoachDetails() {
       {tab === 'selecoes' && (
         <div className="cd-full">
           {renderCareer(['selecoes'])}
+        </div>
+      )}
+      {tab === 'confrontos' && data && (
+        <div className="cd-full">
+          <CoachHeadToHead duelos={duelos} data={data} />
         </div>
       )}
 

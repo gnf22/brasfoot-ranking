@@ -22,6 +22,7 @@ export const SNAPSHOT_COLLECTIONS = [
   'coach_titles',
   'team_titles',
   'coach_relegations',
+  'confrontos',
 ] as const;
 
 export type SnapshotCollection = (typeof SNAPSHOT_COLLECTIONS)[number];
@@ -48,7 +49,11 @@ const ORDER: Record<SnapshotCollection, { field: string; dir: 'asc' | 'desc' }> 
   coach_titles: { field: 'id', dir: 'asc' },
   team_titles: { field: 'id', dir: 'asc' },
   coach_relegations: { field: 'id', dir: 'asc' },
+  confrontos: { field: 'id', dir: 'asc' },
 };
+
+/** Coleções que podem faltar num resumo antigo (são tratadas como vazias). */
+const OPTIONAL: SnapshotCollection[] = ['confrontos'];
 
 let loaded: Promise<SnapshotData | null> | null = null;
 
@@ -56,7 +61,9 @@ function parse(raw: unknown): SnapshotData | null {
   if (typeof raw !== 'string') return null;
   try {
     const data = JSON.parse(raw) as SnapshotData;
-    return SNAPSHOT_COLLECTIONS.every(c => Array.isArray(data.collections?.[c])) ? data : null;
+    if (!data.collections) return null;
+    for (const c of OPTIONAL) if (!Array.isArray(data.collections[c])) data.collections[c] = [];
+    return SNAPSHOT_COLLECTIONS.every(c => Array.isArray(data.collections[c])) ? data : null;
   } catch {
     return null;
   }

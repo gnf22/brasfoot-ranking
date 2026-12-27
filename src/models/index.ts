@@ -113,6 +113,30 @@ export interface CoachRelegation {
   observacoes: string;
 }
 
+/** Jogo entre dois técnicos do ranking, vindo da importação da temporada do Brasfoot. */
+export interface ConfrontoJogo {
+  data: string;          // aaaa-mm-dd (data no jogo)
+  competicao: string;    // nome da competição no jogo
+  a: string;             // técnico mandante (id)
+  ta: string | null;     // clube mandante no ranking (id), se ligado
+  ca: string;            // nome do clube mandante no jogo
+  b: string;             // técnico visitante (id)
+  tb: string | null;
+  cb: string;
+  ga: number;
+  gb: number;
+  pa?: number | null;    // pênaltis
+  pb?: number | null;
+}
+
+/** Confrontos diretos de uma temporada (um documento por ano; id = ano). */
+export interface Confrontos {
+  id: string;
+  ano: number;
+  seasonId: string;
+  jogos: ConfrontoJogo[];
+}
+
 export interface Award {
   id: string;
   coachId: string;
