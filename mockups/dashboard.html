@@ -1,0 +1,349 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard — Brasfoot</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  .content { gap: 14px; }
+
+  /* Cabeçalho + contagens em linha, como a barra de resumo do FM */
+  .head-row { display: flex; align-items: flex-end; gap: 24px; }
+  .head-row .page-head { flex: none; }
+  .facts { margin-left: auto; display: flex; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--panel); }
+  .fact { padding: 7px 16px 6px; border-left: 1px solid var(--line-soft); min-width: 96px; }
+  .fact:first-child { border-left: 0; }
+  .fact b { display: block; font: 600 20px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+  .fact span { font: 600 9.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); }
+  .fact b small { font: 500 12px var(--num); color: var(--text-3); margin-left: 3px; }
+
+  .top-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: stretch; }
+
+  /* Faixa do líder */
+  .leader { display: grid; grid-template-columns: minmax(0, 1fr) 282px; }
+  .leader-main { position: relative; padding: 16px 18px 14px 22px; display: flex; flex-direction: column; gap: 14px; border-right: 1px solid var(--line-soft); }
+  .leader-main::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--gold); }
+  .leader-id { display: flex; align-items: center; gap: 14px; }
+  .av { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; background: #1e2531; border: 1px solid var(--line); color: var(--text-2); font: 600 9.5px var(--num); letter-spacing: .3px; }
+  .av.av-lg { width: 58px; height: 58px; font-size: 21px; letter-spacing: 1px; color: var(--text); border: 2px solid var(--gold); }
+  .rank-no { font: 700 44px/0.9 var(--num); color: var(--gold); width: 44px; }
+  .leader-id h2 { font: 600 24px/1.1 var(--num); letter-spacing: .3px; }
+  .leader-id .sub { color: var(--text-3); font-size: 12px; margin-top: 3px; display: flex; gap: 8px; align-items: center; }
+  .leader-id .sub b { color: var(--text-2); font-weight: 600; }
+  .leader-pts { margin-left: auto; text-align: right; }
+  .leader-pts b { font: 600 40px/1 var(--num); color: var(--accent); }
+  .leader-pts span { display: block; }
+  .leader-stats { display: flex; justify-content: space-between; gap: 0; white-space: nowrap; border-top: 1px solid var(--line-soft); padding-top: 12px; }
+  .ls { padding: 0 10px; flex: 1; border-left: 1px solid var(--line-soft); }
+  .ls:first-child { padding-left: 0; border-left: 0; }
+  .ls b { display: block; margin-top: 2px; font: 600 18px/1.15 var(--num); font-variant-numeric: tabular-nums; }
+  .ls .rate { font-size: 18px; }
+  .ls .wdl { font: 600 15px/1.3 var(--num); }
+  .trophy-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .trophy-row .t { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: 3px; padding: 2px 7px 2px 3px; font: 600 12px var(--num); color: var(--text-2); }
+  .trophy-row .t i { font-style: normal; color: var(--text); }
+
+  .timeline { margin-top: auto; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+  .timeline .tl-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .timeline .cols { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; align-items: end; height: 64px; }
+  .timeline .col { display: flex; flex-direction: column-reverse; gap: 2px; height: 100%; }
+  .timeline .col i { display: block; height: 12px; background: var(--accent-2); border-radius: 1px; }
+  .timeline .col i.int { background: var(--gold); }
+  .timeline .col i.sel { background: var(--blue); }
+  .timeline .col.empty::after { content: ""; display: block; height: 2px; background: var(--line); }
+  .timeline .yrs { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; margin-top: 4px; font: 500 9.5px var(--num); color: var(--text-3); text-align: center; }
+  .timeline .key { margin-left: auto; display: flex; gap: 12px; font-size: 11px; color: var(--text-3); }
+  .timeline .key i { display: inline-block; width: 8px; height: 8px; border-radius: 1px; margin-right: 5px; vertical-align: 0; }
+  .chase .row { display: grid; grid-template-columns: 18px 22px 1fr 30px 30px; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-bottom: 1px solid var(--line-soft); }
+  .chase .row:last-child { border-bottom: 0; }
+  .chase .nm { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chase .nm small { display: block; font-weight: 400; color: var(--text-3); font-size: 11px; }
+  .chase .gap { font: 500 11.5px var(--num); color: var(--red); text-align: right; }
+  .chase .pv { font: 600 15px var(--num); text-align: right; }
+
+  /* Últimos campeões */
+  .champs .row { display: grid; grid-template-columns: 26px 1fr 22px; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); }
+  .champs .row:last-child { border-bottom: 0; }
+  .champs .comp { font: 600 10.5px var(--sans); letter-spacing: .8px; text-transform: uppercase; color: var(--text-3); }
+  .champs .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .champs .who small { color: var(--text-2); font-weight: 400; }
+
+  /* Painéis Top 5 */
+  .boards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .board .panel-head { height: 34px; }
+  .board .panel-head h3 { white-space: nowrap; }
+  .board .panel-head .crit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: auto; font-size: 10.5px; color: var(--text-3); }
+  .board .row { display: grid; grid-template-columns: 22px 22px 1fr auto; align-items: center; gap: 8px; height: 33px; padding: 0 12px 0 8px; border-bottom: 1px solid var(--line-soft); position: relative; }
+  .board .row:last-child { border-bottom: 0; }
+  .board .row:nth-child(even) { background: rgba(255,255,255,.012); }
+  .board .row .pos { width: 22px; font-size: 13px; }
+  .board .nm { min-width: 0; font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  .board .nm small { display: block; font-weight: 400; color: var(--text-3); font-size: 10.5px; }
+  .board .v { font: 600 15px var(--num); text-align: right; font-variant-numeric: tabular-nums; }
+  .board .v small { font: 500 10.5px var(--num); color: var(--text-3); margin-left: 2px; }
+  .board .row .meter { position: absolute; left: 8px; right: 12px; bottom: 0; height: 2px; }
+  .board .row .meter i { display: block; height: 100%; background: var(--line); }
+  .board .row:first-child .meter i { background: var(--accent-2); }
+  .board.neg .row:first-child .meter i { background: #8c3533; }
+  .v.good { color: var(--accent); } .v.bad { color: var(--red); }
+  .champs .sub-head { height: 28px; display: flex; align-items: center; padding: 0 14px; background: var(--panel-2); border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .champs .row.sm { height: 31px; grid-template-columns: 20px 1fr 18px; }
+  .champs .row.sm .crest, .champs .row.sm .crest-ph { width: 18px; height: 18px; }
+  .champs .row.sm .who { font-size: 12px; font-weight: 500; }
+  .champs .row.sm .who b { font-weight: 600; }
+  .section-label { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  .section-label::after { content: ""; flex: 1; height: 1px; background: var(--line-soft); }
+
+  /* ---------- Celular ---------- */
+  @media (max-width: 900px) {
+    .head-row { flex-direction: column; align-items: stretch; gap: 10px; }
+    .facts { margin-left: 0; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .fact { min-width: 0; padding: 8px 10px 7px; border-left: 1px solid var(--line-soft); border-top: 1px solid var(--line-soft); }
+    .fact:nth-child(3n+1) { border-left: 0; }
+    .fact:nth-child(-n+3) { border-top: 0; }
+    .fact b { font-size: 19px; }
+    .fact span { font-size: 9px; letter-spacing: .6px; }
+    .fact b small { display: none; }
+
+    .top-grid { grid-template-columns: 1fr; gap: 12px; }
+    .leader { grid-template-columns: 1fr; }
+    .leader-main { border-right: 0; border-bottom: 1px solid var(--line-soft); padding: 14px 12px 14px 16px; gap: 12px; }
+    .leader-id { flex-wrap: wrap; gap: 10px; }
+    .rank-no { font-size: 34px; width: auto; }
+    .av.av-lg { width: 48px; height: 48px; font-size: 17px; }
+    .leader-id > div:nth-child(3) { flex: 1; min-width: 0; }
+    .leader-id h2 { font-size: 19px; }
+    .leader-id .sub { flex-wrap: wrap; gap: 4px 6px; }
+    .leader-pts { margin-left: 0; width: 100%; display: flex; align-items: baseline; gap: 8px; text-align: left; padding-top: 2px; }
+    .leader-pts b { font-size: 32px; }
+    .leader-pts span { display: inline; }
+    .leader-stats { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 10px; white-space: normal; }
+    .ls { padding: 0 8px; }
+    .ls:nth-child(1), .ls:nth-child(4) { padding-left: 0; border-left: 0; }
+    .fact .dk { display: none; }
+    .ls:nth-child(3) { grid-column: span 2; }
+    .ls b, .ls .rate { font-size: 17px; }
+    .trophy-row .t { font-size: 11.5px; }
+    .timeline .tl-head { flex-wrap: wrap; row-gap: 4px; }
+    .timeline .key { margin-left: 0; width: 100%; }
+    .timeline .cols { gap: 2px; height: 56px; }
+    .timeline .yrs { gap: 2px; font-size: 9px; }
+    .timeline .yrs span:nth-child(4n+3) { visibility: hidden; }
+    .chase .row { grid-template-columns: 18px 22px 1fr 34px 30px; height: 40px; }
+
+    .champs .row { height: auto; min-height: 46px; padding: 6px 12px; }
+    .champs .who { white-space: normal; }
+    .champs .row.sm { min-height: 34px; }
+
+    .boards { grid-template-columns: 1fr; gap: 12px; }
+    .board .row { height: 40px; padding-right: 12px; }
+    .board .nm small { white-space: normal; }
+  }
+</style></head><body>
+<template id="page">
+  <div class="head-row">
+    <div class="page-head">
+      <div>
+        <h1>Visão geral</h1>
+        <p id="subtitle"></p>
+      </div>
+    </div>
+    <div class="facts" id="facts"></div>
+  </div>
+  <div class="tabs">
+    <a class="tab active">Resumo</a><a class="tab">Recordes</a><a class="tab">Títulos</a><a class="tab">Rebaixamentos</a>
+  </div>
+
+  <div class="top-grid">
+    <div class="panel">
+      <div class="panel-head"><h3>Líder do ranking geral</h3><span class="more">Ranking completo ›</span></div>
+      <div class="leader">
+        <div class="leader-main" id="leader"></div>
+        <div class="chase" id="chase"></div>
+      </div>
+    </div>
+    <div class="panel champs">
+      <div class="panel-head"><h3 id="champs-title">Últimos campeões</h3><span class="more" id="champs-n"></span></div>
+      <div id="champs"></div>
+    </div>
+  </div>
+
+  <div class="section-label label">Recordes</div>
+  <div class="boards" id="boards"></div>
+</template>
+
+<script src="data/dados.js"></script><script src="kit.js"></script>
+<script>
+KIT.shell({active:'dashboard', crumbs:['Visão geral','Dashboard']});
+const {D, COACH, TEAM, COMP, SEASON} = KIT;
+const $ = (id) => document.getElementById(id);
+const dec = (x, n = 2) => Number(x).toFixed(n).replace('.', ',');
+const R = KIT.ranking();
+const RC = Object.fromEntries(R.map(r => [r.coach.id, r]));
+const seasonYear = (sid) => (SEASON[sid] ? SEASON[sid].ano : 0);
+const compName = (c) => c ? (c.curto || c.nome) : '—';
+const crest = KIT.crest;
+// iniciais do técnico (badge neutro, como na ficha)
+const av = (c, cls = '') => `<span class="av ${cls}">${KIT.initials(c.nome)}</span>`;
+// logos de competição que não carregarem ficam ocultos (os escudos o kit já trata)
+document.addEventListener('error', (e) => { const img = e.target; if (img.tagName === 'IMG' && !img.dataset.team) img.style.visibility = 'hidden'; }, true);
+const shortTeam = (t) => t ? (t.curto || fixDo(t.nome, t.nome.replace(/^(Clube de Regatas do|Club|Clube|Sport Club|Esporte Clube|Sociedade Esportiva|Santos Futebol Clube)\s+/, (m) => m.startsWith('Santos') ? 'Santos' : '').trim().replace(/ (de Futebol e Regatas|Foot-Ball Porto Alegrense|de Regatas.*|Futebol Clube)$/, ''))) : '—';
+const fixDo = (nome, r) => /^d[oae]s? /.test(r) ? nome.split(' ')[0] : r;
+
+// clube mais recente de cada técnico (nenhuma passagem tem atual=true nos dados → usa a passagem de clube mais recente)
+const lastClub = {};
+D.coachTeams.forEach(p => {
+  const t = TEAM[p.t]; if (!t || t.tipo === 'Selecao') return;
+  const cur = lastClub[p.c];
+  if (p.atual || !cur || (!cur.atual && (p.fim > cur.fim || (p.fim === cur.fim && p.ini > cur.ini)))) lastClub[p.c] = p;
+});
+const clubOf = (cid) => lastClub[cid] ? TEAM[lastClub[cid].t] : null;
+
+// ---------- contagens ----------
+const nClubs = D.teams.filter(t => t.tipo !== 'Selecao').length, nNat = D.teams.length - nClubs;
+const nTitles = D.coachTitles.length + D.teamTitles.length;
+const years = D.seasons.map(s => s.ano).sort((a, b) => a - b);
+$('subtitle').textContent = `${D.seasons.length} temporadas disputadas, de ${years[0]} a ${years[years.length - 1]}`;
+$('facts').innerHTML = [
+  [D.coaches.length, 'Técnicos'],
+  [nClubs, 'Clubes', `+${nNat} sel.`],
+  [D.coachTitles.length, 'Títulos<i class="dk" style="font-style:normal"> de técnicos</i>'],
+  [D.competitions.length, 'Competições'],
+  [D.seasons.length, 'Temporadas'],
+  [KIT.fmt(R.reduce((a, r) => a + r.j, 0)), 'Jogos'],
+].map(([n, l, s]) => `<div class="fact"><b>${n}${s ? `<small>${s}</small>` : ''}</b><span>${l}</span></div>`).join('');
+
+// ---------- líder ----------
+const L = R[0], lc = clubOf(L.coach.id);
+const leaderEl = $('leader');
+const myTitles = D.coachTitles.filter(t => t.c === L.coach.id);
+const byComp = {};
+myTitles.forEach(t => byComp[t.comp] = (byComp[t.comp] || 0) + 1);
+const compsSorted = Object.entries(byComp).sort((a, b) => (D.weights[b[0]] || 0) - (D.weights[a[0]] || 0) || b[1] - a[1]);
+const nClubsLeader = new Set(D.coachTeams.filter(p => p.c === L.coach.id).map(p => p.t)).size;
+leaderEl.innerHTML = `
+  <div class="leader-id">
+    <div class="rank-no">1</div>
+    ${av(L.coach, 'av-lg')}
+    <div>
+      <h2>${L.coach.nome}</h2>
+      <div class="sub"><span>${L.coach.nac}</span><span>·</span><span>Último clube: <b>${lc ? lc.nome : '—'}</b> (${lastClub[L.coach.id] ? lastClub[L.coach.id].ini + '–' + lastClub[L.coach.id].fim : ''})</span></div>
+    </div>
+    <div class="leader-pts"><b>${L.pts}</b><span class="label">pontos</span></div>
+  </div>
+  <div class="leader-stats">
+    <div class="ls"><span class="label">Títulos</span><b>${L.titulos}</b></div>
+    <div class="ls"><span class="label">Jogos</span><b>${KIT.fmt(L.j)}</b></div>
+    <div class="ls"><span class="label">V · E · D</span><b>${KIT.wdl(L.v, L.e, L.d)}</b></div>
+    <div class="ls"><span class="label">Aprov.</span><b>${KIT.rate(L.aprov)}</b></div>
+    <div class="ls"><span class="label">GP</span><b>${KIT.fmt(L.gp)}</b></div>
+    <div class="ls"><span class="label">GC</span><b>${KIT.fmt(L.gc)}</b></div>
+    <div class="ls"><span class="label">Clubes</span><b>${nClubsLeader}</b></div>
+  </div>
+  <div class="trophy-row">${compsSorted.map(([cid, n]) => `<span class="t" title="${COMP[cid] ? COMP[cid].nome : ''}">${KIT.compLogo(COMP[cid], 20)}<i>${n}×</i>&nbsp;${compName(COMP[cid])}</span>`).join('')}</div>
+  ${timeline()}`;
+function timeline() {
+  const ss = D.seasons.slice().sort((a, b) => a.ano - b.ano);
+  const INTL = ['Mundial', 'Continental'];
+  const cols = ss.map(se => {
+    const ts = myTitles.filter(t => t.s === se.id).sort((a, b) => (D.weights[a.comp] || 0) - (D.weights[b.comp] || 0));
+    if (!ts.length) return '<div class="col empty"></div>';
+    return `<div class="col" title="${se.d}: ${ts.map(t => compName(COMP[t.comp])).join(', ')}">${ts.map(t => { const tp = (COMP[t.comp] || {}).tipo; return `<i class="${TEAM[t.t] && TEAM[t.t].tipo === 'Selecao' ? 'sel' : INTL.includes(tp) ? 'int' : ''}"></i>`; }).join('')}</div>`;
+  }).join('');
+  return `<div class="timeline" style="--n:${ss.length}">
+    <div class="tl-head"><span class="label">Títulos por temporada</span>
+      <span class="key"><span><i style="background:var(--accent-2)"></i>Nacional</span><span><i style="background:var(--gold)"></i>Internacional</span><span><i style="background:var(--blue)"></i>Seleção</span></span></div>
+    <div class="cols">${cols}</div>
+    <div class="yrs">${ss.map((se, i) => `<span>${i % 2 === 0 ? "'" + String(se.ano).slice(2) : ''}</span>`).join('')}</div>
+  </div>`;
+}
+
+$('chase').innerHTML = R.slice(1, 10).map((r, i) => `
+  <div class="row">
+    <span class="pos ${i < 2 ? 'p' + (i + 2) : ''}">${i + 2}</span>
+    ${av(r.coach)}
+    <span class="nm">${r.coach.nome}<small>${r.titulos} títulos · ${KIT.rate(r.aprov)}</small></span>
+    <span class="gap">${L.pts - r.pts ? '−' + (L.pts - r.pts) : '<span class=muted>=</span>'}</span>
+    <span class="pv">${r.pts}</span>
+  </div>`).join('');
+
+// ---------- últimos campeões (temporada ativa) ----------
+const act = KIT.activeSeason;
+const champs = [
+  ...D.coachTitles.filter(t => t.s === act.id).map(t => ({...t})),
+  ...D.teamTitles.filter(t => t.s === act.id).map(t => ({...t, c: null})),
+].sort((a, b) => (D.weights[b.comp] || 0) - (D.weights[a.comp] || 0));
+$('champs-title').textContent = `Campeões de ${act.d}`;
+$('champs-n').textContent = `${champs.length} títulos`;
+$('champs').innerHTML = champs.map(t => {
+  const team = TEAM[t.t], comp = COMP[t.comp];
+  return `<div class="row">
+    ${KIT.compLogo(comp, 26)}
+    <div style="min-width:0"><div class="comp">${comp ? comp.nome : '—'}</div>
+      <div class="who">${shortTeam(team)} <small>· ${t.c ? COACH[t.c].nome : 'sem técnico humano'}</small></div></div>
+    ${crest(team)}
+  </div>`;
+}).join('') || '<div class="panel-body muted">Nenhum título registrado nesta temporada.</div>';
+// temporada anterior, em linhas compactas
+const prev = D.seasons.filter(s => s.ano < act.ano).sort((a, b) => b.ano - a.ano)[0];
+if (prev) {
+  const pt = [...D.coachTitles.filter(t => t.s === prev.id), ...D.teamTitles.filter(t => t.s === prev.id).map(t => ({...t, c: null}))]
+    .sort((a, b) => (D.weights[b.comp] || 0) - (D.weights[a.comp] || 0));
+  $('champs').insertAdjacentHTML('beforeend', `<div class="sub-head"><span class="label">${prev.d}</span><span class="muted" style="margin-left:auto;font-size:11px">${pt.length} títulos</span></div>` +
+    pt.map(t => `<div class="row sm">${KIT.compLogo(COMP[t.comp], 18)}<div class="who" title="${COMP[t.comp] ? COMP[t.comp].nome : ''}"><b>${shortTeam(TEAM[t.t])}</b> <small>· ${compName(COMP[t.comp])} · ${t.c ? COACH[t.c].nome : '—'}</small></div>${crest(TEAM[t.t])}</div>`).join(''));
+}
+
+// ---------- recordes (Top 5) ----------
+const titleCount = (filter) => {
+  const m = {};
+  D.coachTitles.filter(filter).forEach(t => m[t.c] = (m[t.c] || 0) + 1);
+  return Object.entries(m).map(([c, n]) => ({c, n}));
+};
+const byName = (ids) => (t) => ids.includes((COMP[t.comp] || {}).nome);
+const NACIONAIS = ['Campeonato Brasileiro Série A', 'Copa do Brasil', 'Supercopa do Brasil'];
+const INTER = ['Copa Libertadores da América', 'Copa Sul-Americana', 'Recopa Sul-Americana', 'Copa Intercontinental da FIFA', 'Copa do Mundo de Clubes da FIFA'];
+
+// passagens agregadas por técnico+clube
+const pair = {};
+D.coachTeams.forEach(p => { const k = p.c + '|' + p.t; (pair[k] = pair[k] || {c: p.c, t: p.t, j: 0, ini: p.ini, fim: p.fim}); pair[k].j += p.j || 0; pair[k].ini = Math.min(pair[k].ini, p.ini); pair[k].fim = Math.max(pair[k].fim, p.fim); });
+const distinct = {};
+D.coachTeams.forEach(p => { if (TEAM[p.t] && TEAM[p.t].tipo !== 'Selecao') (distinct[p.c] = distinct[p.c] || new Set()).add(p.t); });
+const relegs = {};
+D.relegations.forEach(r => relegs[r.c] = (relegs[r.c] || 0) + 1);
+
+const top5 = (arr, key, asc) => arr.slice().sort((a, b) => asc ? key(a) - key(b) : key(b) - key(a)).slice(0, 5);
+const boards = [
+  { t: 'Mais títulos', rows: top5(titleCount(() => true), x => x.n).map(x => ({c: x.c, v: x.n, sub: `${RC[x.c].pts} pts no ranking`})) },
+  { t: 'Melhor aproveitamento', crit: 'mín. 10 jogos', rows: top5(R.filter(r => r.j >= 10), r => r.aprov).map(r => ({c: r.coach.id, html: KIT.rate(r.aprov), raw: r.aprov, sub: `${KIT.fmt(r.j)} jogos`})) },
+  { t: 'Mais jogos', rows: top5(R, r => r.j).map(r => ({c: r.coach.id, v: KIT.fmt(r.j), raw: r.j, sub: `${r.v} V · ${r.e} E · ${r.d} D`})) },
+  { t: 'Técnicos que mais rodaram', crit: 'clubes', rows: top5(Object.entries(distinct).map(([c, s]) => ({c, n: s.size})), x => x.n).map(x => ({c: x.c, v: x.n, sub: `${D.coachTeams.filter(p => p.c === x.c).length} passagens`})) },
+
+  { t: 'Títulos nacionais', crit: 'Série A · CdB · Super', rows: top5(titleCount(byName(NACIONAIS)), x => x.n).map(x => ({c: x.c, v: x.n, sub: NACIONAIS.map(n => { const k = D.coachTitles.filter(t => t.c === x.c && (COMP[t.comp] || {}).nome === n).length; return k ? `${k} ${{'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa'}[n]}` : ''; }).filter(Boolean).join(' · ')})) },
+  { t: 'Títulos internacionais', crit: 'clubes', rows: top5(titleCount(byName(INTER)), x => x.n).map(x => ({c: x.c, v: x.n, sub: INTER.map(n => { const k = D.coachTitles.filter(t => t.c === x.c && (COMP[t.comp] || {}).nome === n).length; return k ? `${k} ${{'Copa Libertadores da América': 'Liberta', 'Copa Sul-Americana': 'Sul-Am.', 'Recopa Sul-Americana': 'Recopa', 'Copa Intercontinental da FIFA': 'Intercont.', 'Copa do Mundo de Clubes da FIFA': 'Mundial'}[n]}` : ''; }).filter(Boolean).join(' · ')})) },
+  { t: 'Títulos por seleção', rows: top5(titleCount(t => TEAM[t.t] && TEAM[t.t].tipo === 'Selecao'), x => x.n).map(x => { const sel = [...new Set(D.coachTitles.filter(t => t.c === x.c && TEAM[t.t] && TEAM[t.t].tipo === 'Selecao').map(t => TEAM[t.t].nome))]; return {c: x.c, v: x.n, sub: sel.join(', ')}; }) },
+  { t: 'Mais jogos num mesmo clube', rows: top5(Object.values(pair), x => x.j).map(x => ({c: x.c, v: KIT.fmt(x.j), raw: x.j, sub: `${shortTeam(TEAM[x.t])} · ${x.ini}–${x.fim}`, crestTeam: TEAM[x.t]})) },
+
+  { t: 'Melhor ataque', crit: 'gols/j · mín. 20', rows: top5(R.filter(r => r.j >= 20), r => r.gp / r.j).map(r => ({c: r.coach.id, v: dec(r.gp / r.j), raw: r.gp / r.j, cls: 'good', sub: `${KIT.fmt(r.gp)} gols em ${KIT.fmt(r.j)} jogos`})) },
+  { t: 'Melhor defesa', crit: 'sofr./j · mín. 20', asc: true, rows: top5(R.filter(r => r.j >= 20), r => r.gc / r.j, true).map(r => ({c: r.coach.id, v: dec(r.gc / r.j), raw: r.gc / r.j, cls: 'good', sub: `${KIT.fmt(r.gc)} sofridos em ${KIT.fmt(r.j)} jogos`})) },
+  { t: 'Pior aproveitamento', crit: 'mín. 15 jogos', neg: true, asc: true, rows: top5(R.filter(r => r.j >= 15), r => r.aprov, true).map(r => ({c: r.coach.id, html: KIT.rate(r.aprov), raw: r.aprov, sub: `${KIT.fmt(r.j)} jogos · ${r.d} derrotas`})) },
+  { t: 'Mais rebaixamentos', neg: true, rows: top5(Object.entries(relegs).map(([c, n]) => ({c, n})), x => x.n).map(x => ({c: x.c, v: x.n, cls: 'bad', sub: [...new Set(D.relegations.filter(r => r.c === x.c).map(r => shortTeam(TEAM[r.t])))].slice(0, 3).join(', ')})) },
+];
+
+$('boards').innerHTML = boards.map(b => {
+  const vals = b.rows.map(r => r.raw != null ? r.raw : Number(r.v));
+  const max = Math.max(...vals), min = Math.min(...vals);
+  return `<div class="panel board ${b.neg ? 'neg' : ''}">
+    <div class="panel-head"><h3>${b.t}</h3>${b.crit ? `<span class="crit">${b.crit}</span>` : ''}</div>
+    <div>${b.rows.map((r, i) => {
+      const val = vals[i];
+      const w = b.asc ? (max === min ? 100 : 100 - ((val - min) / (max - min || 1)) * 60) : (val / max) * 100;
+      
+      return `<div class="row">
+        <span class="pos ${b.neg ? '' : (i < 3 ? 'p' + (i + 1) : '')}" ${b.neg && i === 0 ? 'style="color:var(--red)"' : ''}>${i + 1}</span>
+        ${r.crestTeam ? crest(r.crestTeam) : av(COACH[r.c])}
+        <span class="nm">${COACH[r.c].nome}<small>${r.sub || ''}</small></span>
+        <span class="v ${r.cls || ''}">${r.html || r.v}</span>
+        <span class="meter"><i style="width:${w}%"></i></span>
+      </div>`;
+    }).join('')}</div>
+  </div>`;
+}).join('');
+</script>
+</body></html>

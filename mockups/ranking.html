@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranking geral · Brasfoot</title><link rel="stylesheet" href="base.css">
+<style>
+  .head-meta { display: flex; gap: 22px; margin-left: auto; }
+  .head-meta div { text-align: right; }
+  .head-meta b { display: block; font: 600 18px/1.1 var(--num); }
+  .head-meta span { font: 600 10px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); }
+
+  .tabs .tab .n { font: 500 11px var(--num); color: var(--text-3); margin-left: 6px; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-bottom: 6px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .seg span { padding: 4px 10px; font: 600 11px var(--sans); color: var(--text-3); background: var(--panel); }
+  .seg span.on { background: var(--panel-2); color: var(--text); }
+  .seg span + span { border-left: 1px solid var(--line); }
+
+  .layout { display: grid; grid-template-columns: 1fr 228px; gap: 16px; align-items: start; }
+
+  /* Tabela de classificação */
+  .rk { font-size: 12.5px; }
+  .rk th { padding: 7px 5px; font-size: 10px; letter-spacing: .7px; }
+  .rk td { padding: 0 5px; height: 36px; }
+  .rk th.grp { text-align: center; border-bottom: 1px solid var(--line-soft); padding: 5px 6px 3px; color: var(--text-3); font-size: 9.5px; }
+  .rk thead tr:first-child th { background: var(--nav); border-bottom-color: var(--line-soft); }
+  .rk thead tr:first-child th.grp span { display: block; border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  .rk .sep-l { border-left: 1px solid var(--line-soft); }
+  .rk td.pos-cell { padding: 0 0 0 8px; width: 34px; position: relative; }
+  .rk tr.top td.pos-cell::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .rk tr.t1 td.pos-cell::before { background: var(--gold); }
+  .rk tr.t2 td.pos-cell::before { background: var(--silver); }
+  .rk tr.t3 td.pos-cell::before { background: var(--bronze); }
+  .rk tr.t3 td { border-bottom-color: var(--line); }
+  .rk .av { width: 24px; height: 24px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font: 600 10px var(--num); color: var(--text-2); flex: none; }
+  .rk .who { display: flex; align-items: center; gap: 9px; padding-right: 6px; }
+  .rk .who b { font-weight: 600; color: var(--text); }
+  .rk .who small { display: block; font-size: 11px; color: var(--text-3); line-height: 1.15; }
+  .rk .club { display: flex; align-items: center; gap: 7px; color: var(--text-2); font-size: 12px; width: 112px; overflow: hidden; white-space: nowrap; }
+  .rk .club .crest, .rk .club .crest-ph { width: 20px; height: 20px; }
+  .rk .club span.t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+  .rk td.sortcol { background: rgba(60,207,110,.06) !important; color: var(--text); font: 700 15px var(--num); }
+  .rk th.sortcol { color: var(--accent); background: #1a2a22; box-shadow: inset 0 -2px 0 var(--accent); }
+  .rk .gap { color: var(--text-3); font-size: 12px; }
+  .rk .z { color: #3a4452; }
+  .rk .tt { color: var(--text); font-weight: 600; }
+  .rk .pos-g { color: var(--accent); } .rk .neg { color: var(--red); }
+  .rk .reb { color: #d98a88; }
+  .rk .ttype { width: 28px; text-align: center !important; }
+  .rk td.ttype { font: 500 12.5px var(--num); color: var(--text-2); }
+  .rk th.ttype { padding-left: 2px; padding-right: 2px; text-align: center; }
+  .rk .gold-n { color: var(--gold); font-weight: 600; }
+
+  .table-foot { display: flex; gap: 18px; padding: 9px 14px; font-size: 11px; color: var(--text-3); border-top: 1px solid var(--line-soft); background: var(--panel-2); }
+  .table-foot i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 6px; }
+  .table-foot .k { font: 600 10px var(--sans); letter-spacing: .8px; text-transform: uppercase; color: var(--text-2); margin-right: 4px; }
+
+  /* Painel lateral: pesos */
+  .wt-group { padding: 8px 12px 2px; font: 600 9.5px var(--sans); letter-spacing: 1.1px; text-transform: uppercase; color: var(--text-3); border-top: 1px solid var(--line-soft); }
+  .wt-group:first-child { border-top: 0; }
+  .wt { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 30px; }
+  .wt .lg { width: 20px; height: 20px; display: grid; place-items: center; flex: none; }
+  .wt .lg img { max-width: 20px; max-height: 20px; }
+  .wt .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: 11.5px; letter-spacing: -.1px; }
+  .wt .cnt { font: 500 11px var(--num); color: var(--text-3); width: 20px; text-align: right; }
+  .wt .pt { font: 700 13px var(--num); color: var(--text); width: 28px; text-align: right; }
+  .wt-head { display: flex; padding: 6px 12px; font: 600 9.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); border-bottom: 1px solid var(--line-soft); }
+  .wt-head span:first-child { flex: 1; }
+  .wt-head span { width: 34px; text-align: right; }
+  .wt-head span:first-child { width: auto; text-align: left; }
+  .note { padding: 10px 12px 12px; font-size: 11.5px; color: var(--text-3); line-height: 1.5; border-top: 1px solid var(--line-soft); }
+  .note b { color: var(--text-2); font-weight: 600; }
+
+  /* Lista compacta (celular) */
+  .mlist { display: none; }
+  @media (max-width: 900px) {
+    .page-head > div:first-child { width: 100%; }
+    .head-meta { margin-left: 0; width: 100%; gap: 0; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--panel); }
+    .head-meta div { flex: 1; text-align: center; padding: 7px 4px; }
+    .head-meta div + div { border-left: 1px solid var(--line-soft); }
+    .head-meta b { font-size: 16px; }
+    .head-meta span { font-size: 9px; letter-spacing: .8px; }
+    .tabs .toolbar { display: none; }
+    .tabs { flex-wrap: nowrap; }
+    .layout { grid-template-columns: 1fr; gap: 12px; }
+    .layout > * { min-width: 0; }
+    .rk, .panel-head .more { display: none; }
+    .mlist { display: block; }
+    .mrow { display: grid; grid-template-columns: 26px 30px 1fr auto; column-gap: 9px; align-items: center; padding: 8px 12px 8px 10px; border-bottom: 1px solid var(--line-soft); position: relative; }
+    .mrow:nth-child(even) { background: rgba(255,255,255,.012); }
+    .mrow.t1::before, .mrow.t2::before, .mrow.t3::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+    .mrow.t1::before { background: var(--gold); } .mrow.t2::before { background: var(--silver); } .mrow.t3::before { background: var(--bronze); }
+    .mrow.t3 { border-bottom-color: var(--line); }
+    .mrow .pos { width: 26px; font-size: 15px; }
+    .mrow .av { width: 30px; height: 30px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font: 600 11px var(--num); color: var(--text-2); }
+    .mrow .nm { min-width: 0; }
+    .mrow .nm b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mrow .cl { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; }
+    .mrow .cl .crest, .mrow .cl .crest-ph { width: 15px; height: 15px; font-size: 7px; }
+    .mrow .pt { text-align: right; line-height: 1; }
+    .mrow .pt b { display: block; font: 700 22px var(--num); }
+    .mrow .pt small { font: 500 11px var(--num); color: var(--text-3); }
+    .mrow .l2 { grid-column: 3 / 5; display: flex; align-items: center; gap: 10px; margin-top: 5px; font: 500 12px var(--num); color: var(--text-2); white-space: nowrap; }
+    .mrow .l2 .k { font: 600 9.5px var(--sans); letter-spacing: .6px; text-transform: uppercase; color: var(--text-3); margin-left: 3px; }
+    .mrow .l2 .wdl { margin-left: auto; }
+    .mlist-head { display: grid; grid-template-columns: 26px 30px 1fr auto; column-gap: 9px; padding: 6px 12px 6px 10px; font: 600 9.5px var(--sans); letter-spacing: .9px; text-transform: uppercase; color: var(--text-3); border-bottom: 1px solid var(--line); background: var(--panel-2); }
+    .mlist-head span:nth-child(1) { text-align: center; } .mlist-head span:last-child { color: var(--accent); }
+    .table-foot { flex-wrap: wrap; gap: 8px 14px; }
+    .table-foot > span:last-child { margin-left: 0 !important; width: 100%; }
+    .wt { height: 34px; }
+    .wt .nm { font-size: 12.5px; }
+  }
+</style></head><body>
+<template id="page">
+  <div class="page-head">
+    <div>
+      <h1>Ranking geral</h1>
+      <p>Classificação histórica dos técnicos por pontos de títulos</p>
+    </div>
+    <div class="head-meta" id="meta"></div>
+  </div>
+
+  <div class="tabs" style="align-items:flex-end">
+    <a class="tab active">Geral</a>
+    <a class="tab">Por competição</a>
+    <a class="tab">Por temporada</a>
+    <a class="tab">Clubes x Seleções</a>
+    <div class="toolbar">
+      <div class="seg"><span class="on">Todos</span><span>Ativos</span></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h3>Classificação</h3><span class="more">Ordenado por pontos · desempate: títulos, aproveitamento</span></div>
+      <table class="table rk">
+        <thead>
+          <tr>
+            <th colspan="4"></th>
+            <th colspan="1"></th>
+            <th class="grp sep-l" colspan="7"><span>Títulos por tipo</span></th>
+            <th class="grp sep-l" colspan="5"><span>Desempenho</span></th>
+            <th class="grp sep-l" colspan="3"><span>Gols</span></th>
+            <th class="sep-l"></th>
+          </tr>
+          <tr>
+            <th class="center">#</th>
+            <th>Técnico</th>
+            <th>Último clube</th>
+            <th class="num sortcol">Pts</th>
+            <th class="num" title="Diferença para o líder">Dif</th>
+            <th class="num sep-l" title="Total de títulos">Tít</th>
+            <th class="ttype" title="Mundial">Mun</th>
+            <th class="ttype" title="Continental">Con</th>
+            <th class="ttype" title="Nacional">Nac</th>
+            <th class="ttype" title="Copa nacional">Copa</th>
+            <th class="ttype" title="Supercopas">Sup</th>
+            <th class="ttype" title="Seleções">Sel</th>
+            <th class="num sep-l">J</th>
+            <th class="num">V</th>
+            <th class="num">E</th>
+            <th class="num">D</th>
+            <th class="num">Aprov</th>
+            <th class="num sep-l">GP</th>
+            <th class="num">GC</th>
+            <th class="num">SG</th>
+            <th class="num sep-l" title="Rebaixamentos">Reb</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="mlist"><div class="mlist-head"><span>#</span><span></span><span>Técnico · último clube</span><span>Pts</span></div><div id="mrows"></div></div>
+      <div class="table-foot">
+        <span><i style="background:var(--gold)"></i>1º</span>
+        <span><i style="background:var(--silver)"></i>2º</span>
+        <span><i style="background:var(--bronze)"></i>3º</span>
+        <span style="margin-left:auto"><span class="k">Aprov</span><span class="rate r1">≥55</span> · <span class="rate r2">50–55</span> · <span class="rate r3">45–50</span> · <span class="rate r4">&lt;45</span></span>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="panel-head"><h3>Pontos por título</h3></div>
+      <div class="wt-head"><span>Competição</span><span>Tít.</span><span>Pts</span></div>
+      <div id="weights"></div>
+      <div class="note"><b>Como funciona:</b> cada título soma os pontos da competição. Empate em pontos é decidido pelo número de títulos e depois pelo aproveitamento.</div>
+    </aside>
+  </div>
+</template>
+<script src="data/dados.js"></script><script src="kit.js"></script>
+<script>
+  KIT.shell({ active: 'ranking', crumbs: ['Visão geral', 'Ranking'] });
+  const { D, TEAM, COMP } = KIT;
+  const rk = KIT.ranking();
+  const TYPES = ['Mundial', 'Continental', 'Nacional', 'Copa', 'Supercopa', 'Seleções'];
+
+  // último clube: passagem por clube (não seleção) mais recente
+  function lastClub(cid) {
+    const p = D.coachTeams.filter((x) => x.c === cid && TEAM[x.t] && TEAM[x.t].tipo !== 'Selecao')
+      .sort((a, b) => (b.fim || 0) - (a.fim || 0) || (b.ini || 0) - (a.ini || 0))[0];
+    return p ? { team: TEAM[p.t], p } : null;
+  }
+
+  // nome curto derivado do nome oficial (o campo 'curto' quase nunca está preenchido)
+  const GENERIC = /^(sport|club|clube|esporte|esportiva|sociedade|futebol|football|foot-ball|futbol|fc|de|do|da|e|regatas|associação|atlético?)$/i;
+  function shortName(t) {
+    if (t.curto) return t.curto;
+    const w = t.nome.split(' ');
+    const keep = w.filter((x, i) => !GENERIC.test(x) || (/^atl[eé]tico$/i.test(x) && i > 0));
+    return (keep.slice(0, 2).join(' ') || t.nome);
+  }
+  // escudo que não carrega vira o quadradinho com as cores do clube
+  function fixImgs(root) {
+    root.querySelectorAll('img').forEach((img) => {
+      const swap = () => {
+        const t = D.teams.find((x) => x.escudo === img.getAttribute('src'));
+        
+        if (t) { const tmp = document.createElement('div'); tmp.innerHTML = KIT.crest({ ...t, escudo: null }); img.replaceWith(tmp.firstChild); }
+        else { img.style.visibility = 'hidden'; }
+      };
+      if (img.complete && img.naturalWidth === 0) swap(); else img.addEventListener('error', swap);
+    });
+  }
+
+  const leader = rk[0].pts;
+  const n = (v) => (v ? v : '<span class="z">–</span>');
+  document.getElementById('rows').innerHTML = rk.map((r, i) => {
+    const tt = D.coachTitles.filter((t) => t.c === r.coach.id);
+    const byType = Object.fromEntries(TYPES.map((k) => [k, tt.filter((t) => COMP[t.comp] && COMP[t.comp].tipo === k).length]));
+    const lc = lastClub(r.coach.id);
+    const sg = r.gp - r.gc;
+    const pos = i + 1;
+    const cls = pos <= 3 ? `top t${pos}` : '';
+    return `<tr class="${cls}">
+      <td class="pos-cell"><span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span></td>
+      <td><div class="who"><span class="av">${KIT.initials(r.coach.nome)}</span><div><b>${r.coach.nome}</b><small>${r.coach.nac}</small></div></div></td>
+      <td>${lc ? `<div class="club">${KIT.crest(lc.team)}<span class="t" title="${lc.team.nome}">${shortName(lc.team)}</span></div>` : '<span class="z">–</span>'}</td>
+      <td class="num sortcol">${r.pts}</td>
+      <td class="num gap">${i === 0 ? '' : leader === r.pts ? '=' : '−' + (leader - r.pts)}</td>
+      <td class="num sep-l tt">${r.titulos}</td>
+      ${TYPES.map((k) => `<td class="ttype">${byType[k] ? `<span class="${k === 'Mundial' ? 'gold-n' : ''}">${byType[k]}</span>` : '<span class="z">–</span>'}</td>`).join('')}
+      <td class="num sep-l">${KIT.fmt(r.j)}</td>
+      <td class="num" style="color:var(--accent)">${r.v}</td>
+      <td class="num" style="color:var(--text-2)">${r.e}</td>
+      <td class="num" style="color:var(--red)">${r.d}</td>
+      <td class="num">${KIT.rate(r.aprov)}</td>
+      <td class="num sep-l">${KIT.fmt(r.gp)}</td>
+      <td class="num" style="color:var(--text-2)">${KIT.fmt(r.gc)}</td>
+      <td class="num ${sg > 0 ? 'pos-g' : sg < 0 ? 'neg' : ''}">${sg > 0 ? '+' : sg < 0 ? '−' : ''}${KIT.fmt(Math.abs(sg))}</td>
+      <td class="num sep-l">${r.rebaix ? `<span class="reb">${r.rebaix}</span>` : '<span class="z">–</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  // lista compacta para celular
+  document.getElementById('mrows').innerHTML = rk.map((r, i) => {
+    const pos = i + 1, lc = lastClub(r.coach.id);
+    return `<div class="mrow ${pos <= 3 ? 't' + pos : ''}">
+      <span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span>
+      <span class="av">${KIT.initials(r.coach.nome)}</span>
+      <div class="nm"><b>${r.coach.nome}</b><div class="cl">${lc ? KIT.crest(lc.team) + `<span>${shortName(lc.team)}</span>` : ''}</div></div>
+      <div class="pt"><b>${r.pts}</b><small>${i === 0 ? 'líder' : leader === r.pts ? '= líder' : '−' + (leader - r.pts)}</small></div>
+      <div class="l2"><span>${r.titulos}<span class="k">tít</span></span><span>${KIT.fmt(r.j)}<span class="k">j</span></span>${KIT.rate(r.aprov)}${KIT.wdl(r.v, r.e, r.d)}</div>
+    </div>`;
+  }).join('');
+
+  // cabeçalho: números agregados
+  const tot = rk.reduce((a, r) => ({ t: a.t + r.titulos, j: a.j + r.j, p: a.p + r.pts }), { t: 0, j: 0, p: 0 });
+  document.getElementById('meta').innerHTML =
+    `<div><b>${rk.length}</b><span>Técnicos</span></div>
+     <div><b>${tot.t}</b><span>Títulos</span></div>
+     <div><b>${KIT.fmt(tot.j)}</b><span>Jogos</span></div>
+     <div><b>${D.seasons.length}</b><span>Temporadas</span></div>`;
+
+  // painel de pesos, agrupado por tipo
+  const groupName = { Mundial: 'Mundial', Continental: 'Continental', Nacional: 'Nacional', Copa: 'Copa nacional', Supercopa: 'Supercopas', 'Seleções': 'Seleções' };
+  document.getElementById('weights').innerHTML = TYPES.map((k) => {
+    const list = D.competitions.filter((c) => c.tipo === k && D.weights[c.id] != null).sort((a, b) => D.weights[b.id] - D.weights[a.id]);
+    if (!list.length) return '';
+    return `<div class="wt-group">${groupName[k]}</div>` + list.map((c) => {
+      const cnt = D.coachTitles.filter((t) => t.comp === c.id).length;
+      return `<div class="wt"><span class="lg">${KIT.compLogo(c, 20)}</span><span class="nm" title="${c.nome}">${c.curto || c.nome}</span><span class="cnt">${cnt}</span><span class="pt">${D.weights[c.id]}</span></div>`;
+    }).join('');
+  }).join('');
+  fixImgs(document.getElementById('content'));
+</script>
+</body></html>

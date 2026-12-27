@@ -1,0 +1,399 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Técnico · Ficha</title><link rel="stylesheet" href="base.css">
+<style>
+/* ---------- Cabeçalho de perfil ---------- */
+.profile { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.profile-band { height: 5px; }
+.profile-main { display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center; padding: 18px 20px 16px; }
+.avatar-xl { width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; font: 600 30px var(--num); letter-spacing: 1px; background: #1e2531; border: 3px solid; color: var(--text); }
+.who h1 { font: 600 30px/1.05 var(--num); letter-spacing: .3px; }
+.who .meta { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: var(--text-2); font-size: 12.5px; flex-wrap: wrap; }
+.who .meta .sep { width: 1px; height: 14px; background: var(--line); }
+.who .meta .club { display: flex; align-items: center; gap: 7px; }
+.who .meta .club .crest { width: 20px; height: 20px; }
+.who .meta b { color: var(--text); font-weight: 600; }
+.head-actions { display: flex; gap: 8px; align-self: start; }
+.btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+.profile-stats { display: grid; grid-template-columns: 120px repeat(5, 1fr) 1.9fr; border-top: 1px solid var(--line-soft); background: var(--panel-2); }
+.pstat { padding: 11px 16px 12px; border-right: 1px solid var(--line-soft); }
+.pstat:last-child { border-right: 0; }
+.pstat .v { font: 600 24px/1.1 var(--num); margin-top: 3px; font-variant-numeric: tabular-nums; }
+.pstat .v small { font-size: 13px; color: var(--text-3); font-weight: 500; margin-left: 2px; }
+.pstat .v.gold { color: var(--gold); }
+.pstat .v .rate { font-size: 24px; }
+.wdl-block .row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; font: 600 15px var(--num); }
+.wdl-block .row span small { font: 500 10.5px var(--sans); color: var(--text-3); margin-left: 4px; letter-spacing: .5px; }
+.wdl-block .bar { height: 7px; margin-top: 7px; border-radius: 1px; }
+.wdl-block .pct { display: flex; justify-content: space-between; font: 500 10.5px var(--num); color: var(--text-3); margin-top: 4px; }
+
+/* ---------- Layout ---------- */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: stretch; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- Linha do tempo ---------- */
+.tl { padding: 12px 14px 10px; }
+.tl-grid { display: grid; grid-template-columns: 74px 1fr; row-gap: 6px; align-items: center; }
+.tl-lab { font: 600 10px var(--sans); color: var(--text-3); letter-spacing: 1px; text-transform: uppercase; }
+.tl-track { position: relative; height: 22px; background: rgba(255,255,255,.02); border: 1px solid var(--line-soft); border-radius: 2px; }
+.tl-seg span { overflow: hidden; text-overflow: ellipsis; }
+.tl-seg { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; display: flex; align-items: center; gap: 5px; padding: 0 5px; overflow: hidden; font: 600 10.5px var(--num); white-space: nowrap; }
+.tl-seg img, .tl-seg .crest-ph { width: 14px; height: 14px; flex: none; }
+.tl-seg .crest-ph { font-size: 7px; }
+.tl-axis { position: relative; height: 16px; }
+.tl-axis span { position: absolute; transform: translateX(-50%); font: 500 10px var(--num); color: var(--text-3); top: 2px; }
+.tl-tick { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-soft); }
+.tl-title { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; transform: rotate(45deg); background: var(--gold); border: 1px solid #0f1218; }
+.tl-title.n2 { box-shadow: 0 0 0 0 transparent; }
+.tl-count { position: absolute; top: -1px; font: 600 10px var(--num); color: var(--gold); transform: translateX(-50%); }
+.tl-rel { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--red); border: 1px solid #0f1218; }
+.tl-legend { display: flex; gap: 16px; margin-top: 8px; font-size: 11px; color: var(--text-3); }
+.tl-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: 0; }
+.tl-legend .t { background: var(--gold); transform: rotate(45deg); }
+.tl-legend .r { background: var(--red); border-radius: 50%; }
+
+/* ---------- Estante de troféus ---------- */
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.trophy:last-child { border-right: 0; }
+.trophy { padding: 14px 8px 10px; text-align: center; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); position: relative; }
+.trophy .img { height: 64px; display: grid; place-items: center; }
+.trophy .n { font: 600 20px/1 var(--num); color: var(--gold); margin-top: 8px; }
+.trophy .n small { font-size: 12px; color: var(--text-3); margin-right: 1px; }
+.trophy .nm { font-size: 11px; color: var(--text-2); margin-top: 4px; line-height: 1.25; min-height: 28px; }
+.trophy .yrs { font: 500 10.5px var(--num); color: var(--text-3); margin-top: 3px; }
+.trophy .w { position: absolute; top: 6px; right: 7px; font: 600 10px var(--num); color: var(--text-3); }
+
+.panel.shelf-panel { display: flex; flex-direction: column; }
+.shelf-foot { margin-top: auto; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-top: 1px solid var(--line-soft); background: var(--panel-2); }
+.shelf-foot > div { padding: 9px 14px 10px; border-right: 1px solid var(--line-soft); }
+.shelf-foot > div:last-child { border-right: 0; }
+.shelf-foot .v { font: 600 16px var(--num); margin-top: 2px; }
+.shelf-foot .v small { font: 500 11px var(--sans); color: var(--text-3); margin-left: 5px; }
+.shelf-foot .bar { margin-top: 6px; height: 4px; }
+/* ---------- Tabela de carreira ---------- */
+.career td.team { width: 100%; }
+.career .grp td { height: 26px; background: var(--bg) !important; font: 600 10.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); }
+.career .tot td { background: var(--panel-2) !important; font-weight: 600; border-bottom: 1px solid var(--line); }
+.career .tot td.num { color: var(--text); }
+.career td.yrs { font-family: var(--num); color: var(--text-2); }
+.career .stripe { display: inline-block; width: 3px; height: 18px; border-radius: 1px; margin-right: 2px; }
+.career .trof { color: var(--gold); font: 600 12.5px var(--num); }
+.career .zero { color: var(--text-3); }
+.career .sg.pos-v { color: var(--accent); } .career .sg.neg-v { color: var(--red); }
+.career .note { margin-left: 8px; }
+.tag.sm { height: 17px; font-size: 9.5px; padding: 0 5px; }
+.aprov-cell { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.aprov-cell .bar { width: 46px; height: 4px; }
+
+/* ---------- Títulos por temporada ---------- */
+.seasons-list { list-style: none; columns: 2; column-gap: 0; column-rule: 1px solid var(--line-soft); }
+.seasons-list li { break-inside: avoid; }
+.seasons-list li { display: grid; grid-template-columns: 46px 1fr; border-bottom: 1px solid var(--line-soft); }
+.seasons-list li:last-child { border-bottom: 0; }
+.seasons-list .yr { font: 600 14px var(--num); color: var(--text); padding: 9px 0 0 14px; }
+.seasons-list .items { padding: 5px 14px 5px 0; }
+.seasons-list .it { display: flex; align-items: center; gap: 8px; height: 26px; font-size: 12px; }
+.seasons-list .it .lg { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.seasons-list .it .crest { width: 16px; height: 16px; }
+.seasons-list .it .crest-ph { width: 16px; height: 16px; font-size: 7px; }
+.seasons-list .it .c { color: var(--text-3); margin-left: auto; font-size: 11px; }
+.seasons-list .it .pt { font: 600 11px var(--num); color: var(--text-3); width: 26px; text-align: right; }
+.seasons-list li.rel .it { color: var(--red); }
+
+/* ---------- Painel de números ---------- */
+.kv { display: grid; grid-template-columns: 1fr 1fr; }
+.kv > div { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); }
+.kv > div:nth-child(2n) { border-right: 0; }
+.kv .v { font: 600 18px/1.15 var(--num); margin-top: 2px; }
+.kv .v small { font: 500 11px var(--sans); color: var(--text-3); margin-left: 4px; }
+
+.rel-row td { color: var(--text-2); }
+.rel-row td:first-child { box-shadow: inset 3px 0 0 rgba(224,82,79,.7); }
+
+.career-m { display: none; }
+.cm-grp { padding: 7px 12px; background: var(--bg); font: 600 10.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); border-bottom: 1px solid var(--line-soft); }
+.cm-row { padding: 9px 12px 9px 14px; border-bottom: 1px solid var(--line-soft); position: relative; }
+.cm-row::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--c); border-radius: 0 1px 1px 0; }
+.cm-l1 { display: flex; align-items: center; gap: 8px; }
+.cm-l1 .yrs { font: 600 12px var(--num); color: var(--text-2); width: 66px; flex: none; }
+.cm-l1 .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cm-l1 .rate { margin-left: auto; flex: none; }
+.cm-l2 { display: flex; align-items: center; gap: 10px; margin: 4px 0 0 74px; font: 500 12px var(--num); color: var(--text-3); flex-wrap: wrap; }
+.cm-l2 b { color: var(--text-2); font-weight: 600; }
+.cm-l2 .trof { color: var(--gold); font-weight: 600; }
+.cm-row.tot { background: var(--panel-2); }
+.cm-row.tot .nm { color: var(--text); }
+
+@media (max-width: 900px) {
+  .content > * { min-width: 0; max-width: 100%; }
+  .who { min-width: 0; }
+  .profile-main { grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; padding: 14px 12px 12px; }
+  .avatar-xl { width: 56px; height: 56px; font-size: 20px; border-width: 2px; }
+  .who h1 { font-size: 22px; }
+  .who .meta { gap: 6px 10px; margin-top: 6px; font-size: 12px; }
+  .who .meta .sep { display: none; }
+  .who .meta .club { width: 100%; order: -1; }
+  .who .meta .club > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .head-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; }
+  .head-actions .btn { justify-content: center; height: 36px; }
+  .profile-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pstat { padding: 9px 12px 10px; border-bottom: 1px solid var(--line-soft); }
+  .pstat:nth-child(3n) { border-right: 0; }
+  .pstat .v, .pstat .v .rate { font-size: 20px; }
+  .pstat.wdl-block { grid-column: 1 / -1; border-bottom: 0; }
+
+  .tl-scroll { overflow-x: auto; }
+  .tl { min-width: 780px; }
+  .cols, .cols[style] { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+  .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .trophy { border-right: 1px solid var(--line-soft) !important; padding: 12px 6px 9px; }
+  .trophy:nth-child(3n) { border-right: 0 !important; }
+  .trophy .img { height: 50px; }
+  .trophy .img img { width: 48px !important; height: 48px !important; }
+  .shelf-foot { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .shelf-foot > div { border-bottom: 1px solid var(--line-soft); }
+  .shelf-foot > div:nth-child(2n) { border-right: 0; }
+  .shelf-foot > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  .kv > div { padding: 9px 12px; }
+  .kv .v.cell-team { flex-wrap: wrap; }
+
+  .career { display: none; }
+  .career-m { display: block; }
+  #career-sum, #ts-sum { display: none; }
+
+  .seasons-list { columns: 1; }
+  .seasons-list .yr { padding-left: 12px; }
+  .seasons-list .items { padding-right: 12px; }
+  #rels td, #rels th { padding: 0 8px; }
+  #rels td:last-child { white-space: normal; font-size: 11.5px; }
+}
+</style></head><body>
+<template id="page">
+  <section class="profile" id="profile">
+    <div class="profile-band" id="band"></div>
+    <div class="profile-main">
+      <div class="avatar-xl" id="avatar"></div>
+      <div class="who">
+        <h1 id="name"></h1>
+        <div class="meta" id="meta"></div>
+      </div>
+      <div class="head-actions">
+        <a class="btn"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Editar</a>
+        <a class="btn primary"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Gerar card</a>
+      </div>
+    </div>
+    <div class="profile-stats" id="stats"></div>
+  </section>
+
+  <nav class="tabs">
+    <a class="tab active">Visão geral</a><a class="tab">Carreira</a><a class="tab">Títulos</a><a class="tab">Seleções</a>
+  </nav>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Linha do tempo</h3><span class="more" id="tl-range"></span></div>
+    <div class="tl-scroll"><div class="tl" id="timeline"></div></div>
+  </section>
+
+  <div class="cols">
+    <section class="panel shelf-panel">
+      <div class="panel-head"><h3>Estante de troféus</h3><span class="more" id="shelf-sum"></span></div>
+      <div class="shelf" id="shelf"></div>
+      <div class="shelf-foot" id="shelf-foot"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>Números da carreira</h3></div>
+      <div class="kv" id="kv"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Histórico de carreira</h3><span class="more" id="career-sum"></span></div>
+    <table class="table career" id="career"></table>
+    <div class="career-m" id="career-m"></div>
+  </section>
+
+  <div class="cols" style="align-items:start">
+    <section class="panel">
+      <div class="panel-head"><h3>Títulos e rebaixamentos por temporada</h3><span class="more" id="ts-sum"></span></div>
+      <ul class="seasons-list" id="byseason"></ul>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>Rebaixamentos</h3><span class="more" id="rel-sum"></span></div>
+      <table class="table" id="rels"></table>
+    </section>
+  </div>
+</template>
+<script src="data/dados.js"></script><script src="kit.js"></script>
+<script>
+KIT.shell({ active: 'coaches', crumbs: ['Técnicos', 'Guilherme Nascimento'] });
+const { D, TEAM, COMP, SEASON } = KIT;
+const $ = (id) => document.getElementById(id);
+const ID = 'kmSL0SjenFnDK4jHVOJN';
+const coach = KIT.COACH[ID];
+const rank = KIT.ranking();
+const pos = rank.findIndex((r) => r.coach.id === ID) + 1;
+const R = rank[pos - 1];
+const pass = D.coachTeams.filter((p) => p.c === ID);
+const titles = D.coachTitles.filter((t) => t.c === ID);
+const rels = D.relegations.filter((r) => r.c === ID);
+const isNat = (t) => t && t.tipo === 'Selecao';
+const yr = (sid) => (SEASON[sid] ? Number(SEASON[sid].ano || SEASON[sid].d) : 0);
+const aprovOf = (p) => (p.j ? ((p.v * 3 + p.e) / (p.j * 3)) * 100 : 0);
+const shortName = (t) => t.curto || t.nome;
+const dec = (x, n = 1) => Number(x).toFixed(n).replace('.', ',');
+const pct = (a, b) => (b ? (a / b) * 100 : 0);
+
+/* Clube de referência do cabeçalho: passagem atual; se não houver, a mais recente em clube */
+const clubPass = pass.filter((p) => !isNat(TEAM[p.t])).sort((a, b) => b.fim - a.fim || b.ini - a.ini);
+const cur = pass.find((p) => p.atual && !isNat(TEAM[p.t])) || clubPass[0];
+const curTeam = TEAM[cur.t];
+const c1 = curTeam.c1 || '#3a4454';
+
+/* ---------- Cabeçalho ---------- */
+$('band').style.background = c1;
+document.querySelector('.profile-main').style.background = `color-mix(in srgb, ${c1} 9%, var(--panel))`;
+$('avatar').textContent = KIT.initials(coach.nome);
+$('avatar').style.borderColor = c1;
+$('name').textContent = coach.nome;
+$('meta').innerHTML = `
+  <span>${coach.nac}</span><span class="sep"></span>
+  <span class="club">${KIT.crest(curTeam)}<span>${cur.atual ? 'Clube atual' : 'Último clube'}: <b>${curTeam.nome}</b> <span class="muted">· ${cur.ini}${cur.fim !== cur.ini ? '–' + cur.fim : ''}</span></span></span><span class="sep"></span>
+  ${coach.ativo ? '<span class="tag green">Ativo</span>' : '<span class="tag">Inativo</span>'}
+  ${cur.atual ? '' : '<span class="tag">Sem clube</span>'}`;
+
+const posCls = pos <= 3 ? 'gold' : '';
+$('stats').innerHTML = `
+  <div class="pstat"><div class="label">Ranking</div><div class="v ${posCls}">${pos}º<small>/ ${rank.length}</small></div></div>
+  <div class="pstat"><div class="label">Pontos</div><div class="v">${KIT.fmt(R.pts)}</div></div>
+  <div class="pstat"><div class="label">Títulos</div><div class="v">${R.titulos}</div></div>
+  <div class="pstat"><div class="label">Jogos</div><div class="v">${KIT.fmt(R.j)}</div></div>
+  <div class="pstat"><div class="label">Aproveitamento</div><div class="v">${KIT.rate(R.aprov)}</div></div>
+  <div class="pstat"><div class="label">Rebaixamentos</div><div class="v" style="color:${R.rebaix ? 'var(--red)' : 'inherit'}">${R.rebaix}</div></div>
+  <div class="pstat wdl-block"><div class="label">Vitórias · Empates · Derrotas</div>
+    <div class="row"><span style="color:var(--accent)">${KIT.fmt(R.v)}<small>V</small></span><span style="color:var(--text-2)">${KIT.fmt(R.e)}<small>E</small></span><span style="color:var(--red)">${KIT.fmt(R.d)}<small>D</small></span></div>
+    <div class="bar"><i style="width:${pct(R.v, R.j)}%;background:var(--accent)"></i><i style="width:${pct(R.e, R.j)}%;background:#5b6677"></i><i style="width:${pct(R.d, R.j)}%;background:var(--red)"></i></div>
+    <div class="pct"><span>${dec(pct(R.v, R.j))}%</span><span>${dec(pct(R.e, R.j))}%</span><span>${dec(pct(R.d, R.j))}%</span></div>
+  </div>`;
+
+/* ---------- Linha do tempo ---------- */
+const years = pass.flatMap((p) => [p.ini, p.fim]).concat(titles.map((t) => yr(t.s)));
+const y0 = Math.min(...years), y1 = Math.max(...years, Number(KIT.activeSeason.ano || KIT.activeSeason.d));
+const span = y1 - y0 + 1;
+const X = (y) => ((y - y0) / span) * 100;
+const W = (a, b) => ((b - a + 1) / span) * 100;
+$('tl-range').textContent = `${y0} – ${y1} · ${span} temporadas`;
+const textOn = (hex) => { const h = (hex || '#333').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); return l > 150 ? '#10141a' : '#fff'; };
+const seg = (p) => { const t = TEAM[p.t]; const bg = t.c1 || '#3a4454'; const w = W(p.ini, p.fim);
+  return `<div class="tl-seg" title="${t.nome}" style="left:calc(${X(p.ini)}% + 1px);width:calc(${w}% - 2px);background:${bg};color:${textOn(bg)}">${KIT.crest(t)}${w > 7 ? `<span>${shortName(t)}</span>` : ''}</div>`; };
+const ticks = Array.from({ length: span + 1 }, (_, i) => `<i class="tl-tick" style="left:${(i / span) * 100}%"></i>`).join('');
+const tByYear = {}; titles.forEach((t) => { const y = yr(t.s); tByYear[y] = (tByYear[y] || 0) + 1; });
+const marks = Object.entries(tByYear).map(([y, n]) => `<i class="tl-title" style="left:${X(+y) + W(+y, +y) / 2}%"></i>${n > 1 ? `<span class="tl-count" style="left:${X(+y) + W(+y, +y) / 2}%;top:-13px">${n}</span>` : ''}`).join('')
+  + rels.map((r) => `<i class="tl-rel" style="left:${X(yr(r.s)) + W(yr(r.s), yr(r.s)) / 2}%"></i>`).join('');
+const axis = Array.from({ length: span }, (_, i) => y0 + i).filter((y) => (y - y0) % 2 === 0 || y === y1).map((y) => `<span style="left:${X(y) + W(y, y) / 2}%">${y}</span>`).join('');
+$('timeline').innerHTML = `
+  <div class="tl-grid">
+    <div class="tl-lab">Clubes</div><div class="tl-track">${ticks}${pass.filter((p) => !isNat(TEAM[p.t])).map(seg).join('')}</div>
+    <div class="tl-lab">Seleções</div><div class="tl-track">${ticks}${pass.filter((p) => isNat(TEAM[p.t])).map(seg).join('')}</div>
+    <div class="tl-lab">Títulos</div><div class="tl-track" style="background:none;border-color:transparent;margin-top:6px">${ticks}${marks}</div>
+    <div></div><div class="tl-axis">${axis}</div>
+  </div>
+  <div class="tl-legend"><span><i class="t"></i>Título (número = títulos na temporada)</span><span><i class="r"></i>Rebaixamento</span></div>`;
+
+/* ---------- Estante de troféus ---------- */
+const byComp = {};
+titles.forEach((t) => { (byComp[t.comp] = byComp[t.comp] || []).push(yr(t.s)); });
+const shelf = Object.entries(byComp).map(([cid, ys]) => ({ c: COMP[cid], cid, ys: ys.sort(), w: D.weights[cid] || 0 }))
+  .sort((a, b) => b.w - a.w || b.ys.length - a.ys.length);
+$('shelf').innerHTML = shelf.map((s) => `
+  <div class="trophy">
+    <span class="w">${s.w} pt</span>
+    <div class="img">${KIT.trophy(s.c, 60)}</div>
+    <div class="n"><small>×</small>${s.ys.length}</div>
+    <div class="nm">${s.c.curto || s.c.nome}</div>
+    <div class="yrs">${s.ys.join(' · ')}</div>
+  </div>`).join('');
+const byTipo = {};
+titles.forEach((t) => { const k = (COMP[t.comp] && COMP[t.comp].tipo) || 'Outras'; const o = (byTipo[k] = byTipo[k] || { n: 0, p: 0 }); o.n++; o.p += D.weights[t.comp] || 0; });
+$('shelf-foot').innerHTML = Object.entries(byTipo).sort((a, b) => b[1].p - a[1].p).map(([k, o]) => `<div><div class="label">${k === 'Selecoes' ? 'Seleções' : k}</div><div class="v">${o.p} pts<small>${o.n} ${o.n > 1 ? 'títulos' : 'título'}</small></div><div class="bar"><i style="width:${(o.p / R.pts) * 100}%;background:var(--gold)"></i></div></div>`).join('');
+$('shelf-sum').textContent = `${titles.length} títulos · ${shelf.length} competições · ${R.pts} pts`;
+
+/* ---------- Histórico de carreira ---------- */
+const relKey = new Set(rels.map((r) => r.t + '|' + yr(r.s)));
+const titlesIn = (p) => titles.filter((t) => t.t === p.t && yr(t.s) >= p.ini && yr(t.s) <= p.fim).length;
+const relsIn = (p) => rels.filter((r) => r.t === p.t && yr(r.s) >= p.ini && yr(r.s) <= p.fim);
+const sgCell = (n) => `<td class="num sg ${n > 0 ? 'pos-v' : n < 0 ? 'neg-v' : ''}">${n > 0 ? '+' : ''}${n}</td>`;
+const aprovCell = (a) => `<td class="num"><div class="aprov-cell"><div class="bar"><i style="width:${a}%;background:${a >= 55 ? 'var(--accent)' : a >= 50 ? '#9bd45a' : a >= 45 ? 'var(--amber)' : 'var(--red)'}"></i></div>${KIT.rate(a)}</div></td>`;
+const row = (p) => { const t = TEAM[p.t]; const nt = titlesIn(p); const rl = relsIn(p);
+  return `<tr>
+    <td class="yrs">${p.ini}${p.fim !== p.ini ? '–' + p.fim : ''}</td>
+    <td class="team"><div class="cell-team"><span class="stripe" style="background:${t.c1 || '#3a4454'}"></span>${KIT.crest(t)}<span>${t.nome}</span>${p.atual ? '<span class="tag green sm note">Atual</span>' : ''}${rl.map((r) => `<span class="tag red sm note">Rebaixado ${yr(r.s)}</span>`).join('')}</div></td>
+    <td class="num">${p.fim - p.ini + 1}</td>
+    <td class="num">${KIT.fmt(p.j)}</td><td class="num" style="color:var(--accent)">${p.v}</td><td class="num">${p.e}</td><td class="num" style="color:var(--red)">${p.d}</td>
+    <td class="num">${p.gp}</td><td class="num">${p.gc}</td>${sgCell(p.gp - p.gc)}
+    <td class="num">${nt ? `<span class="trof">${nt}</span>` : '<span class="zero">–</span>'}</td>
+    ${aprovCell(aprovOf(p))}</tr>`; };
+const totals = (list, label) => { const s = (k) => list.reduce((a, p) => a + p[k], 0); const t = { j: s('j'), v: s('v'), e: s('e'), d: s('d'), gp: s('gp'), gc: s('gc') };
+  const seas = new Set(list.flatMap((p) => Array.from({ length: p.fim - p.ini + 1 }, (_, i) => p.ini + i))).size;
+  const nt = list.reduce((a, p) => a + titlesIn(p), 0);
+  return `<tr class="tot"><td></td><td>${label}</td><td class="num">${seas}</td><td class="num">${KIT.fmt(t.j)}</td><td class="num">${t.v}</td><td class="num">${t.e}</td><td class="num">${t.d}</td><td class="num">${t.gp}</td><td class="num">${t.gc}</td>${sgCell(t.gp - t.gc)}<td class="num"><span class="trof">${nt}</span></td>${aprovCell(t.j ? ((t.v * 3 + t.e) / (t.j * 3)) * 100 : 0)}</tr>`; };
+const byStart = (a, b) => b.ini - a.ini || b.fim - a.fim;
+const clubs = pass.filter((p) => !isNat(TEAM[p.t])).sort(byStart);
+const nats = pass.filter((p) => isNat(TEAM[p.t])).sort(byStart);
+$('career').innerHTML = `
+  <thead><tr><th style="width:84px">Período</th><th>Equipe</th><th class="num" title="Temporadas">Temp</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th class="num">Tít</th><th class="num" style="width:130px">Aprov.</th></tr></thead>
+  <tbody>
+    <tr class="grp"><td colspan="12">Clubes · ${clubs.length} passagens</td></tr>
+    ${clubs.map(row).join('')}
+    ${totals(clubs, 'Total em clubes')}
+    <tr class="grp"><td colspan="12">Seleções · ${nats.length} passagens</td></tr>
+    ${nats.map(row).join('')}
+    ${totals(nats, 'Total em seleções')}
+  </tbody>`;
+
+/* lista compacta para celular */
+const mRow = (p) => { const t = TEAM[p.t]; const nt = titlesIn(p); const rl = relsIn(p);
+  return `<div class="cm-row" style="--c:${t.c1 || '#3a4454'}"><div class="cm-l1"><span class="yrs">${p.ini}${p.fim !== p.ini ? '–' + p.fim : ''}</span>${KIT.crest(t)}<span class="nm">${t.nome}</span>${KIT.rate(aprovOf(p))}</div>
+  <div class="cm-l2"><span><b>${p.j}</b> J</span>${KIT.wdl(p.v, p.e, p.d)}<span>${p.gp}:${p.gc}</span>${nt ? `<span class="trof">${nt} tít.</span>` : ''}${rl.map((r) => `<span class="tag red sm">Rebaixado ${yr(r.s)}</span>`).join('')}</div></div>`; };
+const mTot = (list, label) => { const s = (k) => list.reduce((a, p) => a + p[k], 0); const j = s('j'), v = s('v'), e = s('e'), d = s('d');
+  const nt = list.reduce((a, p) => a + titlesIn(p), 0);
+  return `<div class="cm-row tot" style="--c:transparent"><div class="cm-l1"><span class="yrs"></span><span class="nm">${label}</span>${KIT.rate(j ? ((v * 3 + e) / (j * 3)) * 100 : 0)}</div><div class="cm-l2"><span><b>${KIT.fmt(j)}</b> J</span>${KIT.wdl(v, e, d)}<span>${s('gp')}:${s('gc')}</span>${nt ? `<span class="trof">${nt} tít.</span>` : ''}</div></div>`; };
+$('career-m').innerHTML = `<div class="cm-grp">Clubes · ${clubs.length} passagens</div>${clubs.map(mRow).join('')}${mTot(clubs, 'Total em clubes')}<div class="cm-grp">Seleções · ${nats.length} passagens</div>${nats.map(mRow).join('')}${mTot(nats, 'Total em seleções')}`;
+$('career-sum').textContent = `${new Set(clubs.map((p) => p.t)).size} clubes · ${new Set(nats.map((p) => p.t)).size} seleções`;
+
+/* ---------- Números da carreira (derivados) ---------- */
+const best = clubs.filter((p) => p.j >= 30).sort((a, b) => aprovOf(b) - aprovOf(a))[0];
+const most = [...pass].reduce((acc, p) => { acc[p.t] = (acc[p.t] || 0) + p.j; return acc; }, {});
+const mostT = Object.entries(most).sort((a, b) => b[1] - a[1])[0];
+const titleTeams = titles.reduce((a, t) => { a[t.t] = (a[t.t] || 0) + 1; return a; }, {});
+const topTitleTeam = Object.entries(titleTeams).sort((a, b) => b[1] - a[1])[0];
+const seasonsWithTitle = Object.keys(tByYear).length;
+$('kv').innerHTML = `
+  <div><div class="label">Gols pró</div><div class="v">${KIT.fmt(R.gp)}<small>${dec(R.gp / R.j, 2)} por jogo</small></div></div>
+  <div><div class="label">Gols contra</div><div class="v">${KIT.fmt(R.gc)}<small>${dec(R.gc / R.j, 2)} por jogo</small></div></div>
+  <div><div class="label">Saldo de gols</div><div class="v" style="color:${R.gp - R.gc >= 0 ? 'var(--accent)' : 'var(--red)'}">${R.gp - R.gc > 0 ? '+' : ''}${KIT.fmt(R.gp - R.gc)}</div></div>
+  <div><div class="label">Temporadas com título</div><div class="v">${seasonsWithTitle}<small>de ${span}</small></div></div>
+  <div><div class="label">Mais jogos por</div><div class="v cell-team" style="font-size:14px">${KIT.crest(TEAM[mostT[0]])}${shortName(TEAM[mostT[0]])}<small>${mostT[1]} J</small></div></div>
+  <div><div class="label">Mais títulos por</div><div class="v cell-team" style="font-size:14px">${KIT.crest(TEAM[topTitleTeam[0]])}${shortName(TEAM[topTitleTeam[0]])}<small>${topTitleTeam[1]}</small></div></div>
+  <div style="grid-column:1/-1;border-right:0"><div class="label">Melhor aproveitamento em clube (mín. 30 jogos)</div><div class="v cell-team" style="font-size:14px">${KIT.crest(TEAM[best.t])}${TEAM[best.t].nome}<small>${best.ini}${best.fim !== best.ini ? '–' + best.fim : ''} · ${best.j} J</small><span style="margin-left:auto">${KIT.rate(aprovOf(best))}</span></div></div>`;
+
+/* ---------- Títulos por temporada (+ rebaixamentos na mesma linha do tempo) ---------- */
+const ev = {};
+titles.forEach((t) => { const y = yr(t.s); (ev[y] = ev[y] || { t: [], r: [] }).t.push(t); });
+rels.forEach((r) => { const y = yr(r.s); (ev[y] = ev[y] || { t: [], r: [] }).r.push(r); });
+$('byseason').innerHTML = Object.keys(ev).map(Number).sort((a, b) => b - a).map((y) => {
+  const e = ev[y];
+  const ts = e.t.sort((a, b) => (D.weights[b.comp] || 0) - (D.weights[a.comp] || 0)).map((t) => `<div class="it"><span class="lg">${KIT.trophy(COMP[t.comp], 16)}</span><span>${COMP[t.comp].curto || COMP[t.comp].nome}</span><span class="c cell-team" style="gap:5px">${KIT.crest(TEAM[t.t])}</span><span class="pt">+${D.weights[t.comp] || 0}</span></div>`).join('');
+  const rs = e.r.map((r) => `<div class="it" style="color:var(--red)"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Rebaixado · ${r.comp}</span><span class="c cell-team">${KIT.crest(TEAM[r.t])}</span><span class="pt"></span></div>`).join('');
+  return `<li><div class="yr">${y}</div><div class="items">${ts}${rs}</div></li>`;
+}).join('');
+$('ts-sum').textContent = `${seasonsWithTitle} temporadas`;
+
+/* ---------- Rebaixamentos ---------- */
+$('rels').innerHTML = `<thead><tr><th>Temp.</th><th>Clube</th><th>Competição</th></tr></thead><tbody>` +
+  rels.sort((a, b) => yr(b.s) - yr(a.s)).map((r) => `<tr class="rel-row"><td class="num" style="text-align:left;color:var(--red);padding-left:14px">${yr(r.s)}</td><td><div class="cell-team">${KIT.crest(TEAM[r.t])}<span>${shortName(TEAM[r.t])}</span></div></td><td class="muted">${r.comp}</td></tr>`).join('') + '</tbody>';
+$('rel-sum').textContent = rels.length ? `${rels.length} em ${pass.length} passagens` : 'Nenhum';
+</script>
+</body></html>

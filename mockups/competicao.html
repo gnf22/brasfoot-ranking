@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copa Libertadores — Competição</title><link rel="stylesheet" href="base.css">
+<style>
+.comp-head { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); display: flex; align-items: stretch; overflow: hidden; }
+.comp-band { width: 4px; background: var(--gold); flex: none; }
+.comp-trophy { width: 120px; display: grid; place-items: center; background: var(--panel-2); border-right: 1px solid var(--line-soft); padding: 12px 0; }
+.comp-id { display: flex; align-items: center; gap: 16px; padding: 16px 20px; }
+.comp-id .logo { width: 56px; height: 56px; display: grid; place-items: center; }
+.comp-id h1 { font: 600 26px/1.1 var(--num); letter-spacing: .3px; }
+.comp-id .sub { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.comp-stats { margin-left: auto; display: flex; align-items: center; padding-right: 8px; }
+.comp-stats .st { padding: 0 20px; border-left: 1px solid var(--line-soft); min-width: 100px; }
+.comp-stats .label { white-space: nowrap; }
+.comp-stats .st b { display: block; font: 600 26px/1 var(--num); margin-top: 6px; }
+.comp-stats .st b small { font-size: 12px; color: var(--text-3); font-weight: 500; margin-left: 3px; }
+.comp-stats .st.gold b { color: var(--gold); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 450px; gap: 16px; align-items: start; }
+.col { display: flex; flex-direction: column; gap: 16px; }
+
+.y { font: 600 13px var(--num); color: var(--text-2); }
+.table tr.cur td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.table tr.empty td { color: var(--text-3); }
+.ini { width: 24px; height: 24px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font: 600 10px var(--num); color: var(--text-2); flex: none; }
+.cell-coach { display: flex; align-items: center; gap: 9px; }
+.nc { color: var(--text-3); font-style: italic; font-size: 12px; }
+.pais { color: var(--text-3); font-size: 12px; }
+.n-gold { font: 600 15px var(--num); color: var(--gold); }
+.yrs { display: flex; flex-wrap: wrap; gap: 3px; white-space: normal; }
+.yr { font: 600 10.5px var(--num); padding: 1px 4px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-2); }
+.yr.nc2 { border-style: dashed; color: var(--text-3); }
+.rk td { height: auto; padding-top: 7px; padding-bottom: 7px; }
+.share { display: inline-flex; width: 64px; height: 5px; background: var(--line); border-radius: 2px; overflow: hidden; vertical-align: middle; }
+.share i { background: var(--gold); display: block; height: 100%; }
+
+/* Faixa de edições (uma célula por temporada) */
+.strip { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; padding: 12px 14px 6px; }
+.strip .c { height: 34px; border-radius: 2px; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line-soft); }
+.strip .c img, .strip .c .crest-ph { width: 22px; height: 22px; }
+.strip-y { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; padding: 0 14px 12px; }
+.strip-y span { font: 500 10px var(--num); color: var(--text-3); text-align: center; }
+.strip-y span.dec { color: var(--text-2); }
+.country { display: flex; gap: 0; height: 8px; margin: 0 14px 6px; border-radius: 2px; overflow: hidden; }
+.country i { display: block; height: 100%; }
+.c-legend { display: flex; gap: 14px; padding: 0 14px 12px; font-size: 11.5px; color: var(--text-2); }
+.c-legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 1px; margin-right: 6px; background: var(--sw); }
+.c-legend b { font-family: var(--num); margin-left: 4px; }
+
+/* ---------- Celular ---------- */
+.strip .c .yl { display: none; }
+.m-list { display: none; }
+@media (max-width: 900px) {
+  .comp-head { flex-wrap: wrap; }
+  .comp-band { width: 100%; height: 3px; }
+  .comp-trophy { width: 76px; padding: 10px 0; }
+  .comp-trophy img { width: 58px !important; height: 58px !important; }
+  .comp-id { flex: 1; min-width: 0; padding: 10px 12px; gap: 10px; }
+  .comp-id .logo { display: none; }
+  .comp-id h1 { font-size: 19px; }
+  .comp-id .sub { margin-top: 6px; flex-wrap: wrap; gap: 6px; }
+  .comp-stats { margin-left: 0; width: 100%; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line-soft); }
+  .comp-stats .st { min-width: 0; padding: 9px 12px; border-left: 0; border-bottom: 1px solid var(--line-soft); }
+  .comp-stats .st:nth-child(odd) { border-right: 1px solid var(--line-soft); }
+  .comp-stats .st:nth-child(n+3) { border-bottom: 0; }
+  .comp-stats .st b { font-size: 21px; margin-top: 4px; }
+
+  .strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 10px 12px; }
+  .strip .c { height: 50px; grid-template-rows: 1fr auto; padding: 5px 0 3px; gap: 2px; }
+  .strip .c .yl { display: block; font: 500 10px var(--num); color: var(--text-3); }
+  .strip-y { display: none; }
+  .country { margin: 0 12px 6px; }
+  .c-legend { flex-wrap: wrap; gap: 6px 12px; padding: 0 12px 12px; }
+  .c-legend span[style*="margin-left:auto"] { margin-left: 0 !important; }
+  #strip-more, #champ-more { display: none; }
+  #clubs th:last-child { font-size: 0; }
+  #clubs th:last-child::after { content: "Anos"; font-size: 10.5px; }
+  #clubs .yrs { gap: 2px; }
+
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .layout > *, .col > * { min-width: 0; }
+  #champs { display: none; }
+  .m-list { display: block; }
+  .m-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+  .m-row:last-child { border-bottom: 0; }
+  .m-row.cur { box-shadow: inset 3px 0 0 var(--accent); }
+  .m-row .y { width: 38px; flex: none; }
+  .m-row .crest, .m-row .crest-ph { width: 26px; height: 26px; }
+  .m-row .txt { min-width: 0; flex: 1; }
+  .m-row .t1 { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-row .t2 { font-size: 11.5px; color: var(--text-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-row .nth { font: 600 12.5px var(--num); color: var(--text-2); flex: none; }
+  .m-row.empty { padding-top: 5px; padding-bottom: 5px; }
+  .m-row.empty .y, .m-row.empty .t2 { color: var(--text-3); }
+
+  #clubs td:nth-child(2) .cell-team span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; display: block; }
+  #clubs td:nth-child(2) .cell-team { min-width: 0; }
+  #clubs td:last-child { white-space: normal; }
+  .rk td { padding-left: 8px; padding-right: 8px; }
+  #coaches .cell-coach > div { min-width: 0; }
+}
+</style></head><body>
+<template id="page">
+  <section class="comp-head">
+    <div class="comp-band"></div>
+    <div class="comp-trophy" id="trophy"></div>
+    <div class="comp-id">
+      <div class="logo" id="logo"></div>
+      <div>
+        <div class="label">Competição</div>
+        <h1 id="name"></h1>
+        <div class="sub" id="sub"></div>
+      </div>
+    </div>
+    <div class="comp-stats" id="stats"></div>
+  </section>
+
+  <nav class="tabs" style="margin-top:-4px">
+    <a class="tab active">Visão geral</a><a class="tab">Campeões</a><a class="tab">Clubes</a><a class="tab">Técnicos</a>
+  </nav>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Linha do tempo de campeões</h3><span class="more" id="strip-more"></span></div>
+    <div class="strip" id="strip"></div>
+    <div class="strip-y" id="stripY"></div>
+    <div class="country" id="country"></div>
+    <div class="c-legend" id="cLegend"></div>
+  </section>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h3>Campeões por temporada</h3><span class="more" id="champ-more"></span></div>
+      <div class="m-list" id="champsM"></div>
+      <table class="table" id="champs">
+        <thead><tr><th>Temporada</th><th>Clube campeão</th><th>Técnico campeão</th><th class="num">Nº</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <div class="col">
+      <section class="panel">
+        <div class="panel-head"><h3>Clubes mais vencedores</h3></div>
+        <table class="table rk" id="clubs"><thead><tr><th></th><th>Clube</th><th class="num">Tít.</th><th>Temporadas</th></tr></thead><tbody></tbody></table>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><h3>Técnicos mais vencedores</h3></div>
+        <table class="table rk" id="coaches"><thead><tr><th></th><th>Técnico</th><th class="num">Tít.</th><th class="num">Pts</th><th>Clubes</th></tr></thead><tbody></tbody></table>
+      </section>
+    </div>
+  </div>
+</template>
+<script src="data/dados.js"></script><script src="kit.js"></script>
+<script>
+KIT.shell({active:'comps', crumbs:['Competições','Copa Libertadores']});
+const D = KIT.D, CID = '7swTJX16z44YLLauRs8f', comp = KIT.COMP[CID], W = D.weights[CID] || 0;
+const $ = (s) => document.querySelector(s);
+const crest = (t) => KIT.crest(t);
+const yearOf = (sid) => KIT.SEASON[sid] ? KIT.SEASON[sid].ano : null;
+
+const wins = [
+  ...D.coachTitles.filter((t) => t.comp === CID).map((t) => ({ ...t, y: yearOf(t.s) })),
+  ...D.teamTitles.filter((t) => t.comp === CID).map((t) => ({ ...t, y: yearOf(t.s), nc: true })),
+].sort((a, b) => b.y - a.y);
+const byYear = Object.fromEntries(wins.map((w) => [w.y, w]));
+const years = D.seasons.map((s) => s.ano).sort((a, b) => b - a);
+const clubCount = new Set(wins.map((w) => w.t)).size;
+const coachCount = new Set(wins.filter((w) => !w.nc).map((w) => w.c)).size;
+
+// Cabeçalho
+$('#trophy').innerHTML = KIT.trophy(comp, 92);
+$('#logo').innerHTML = KIT.compLogo(comp, 56);
+$('#name').textContent = comp.nome;
+$('#sub').innerHTML = `<span class="tag">${comp.tipo}</span><span class="tag gold">${W} pts por título</span>`;
+$('#stats').innerHTML = [
+  ['Edições registradas', `${wins.length}<small>de ${years.length}</small>`],
+  ['Clubes campeões', clubCount],
+  ['Técnicos campeões', coachCount],
+  ['Títulos do grupo', `${wins.filter((w) => !w.nc).length}`, 'gold'],
+].map(([l, v, c]) => `<div class="st ${c || ''}"><div class="label">${l}</div><b>${v}</b></div>`).join('');
+
+// Linha do tempo (crescente)
+const asc = [...years].reverse();
+$('#strip').innerHTML = asc.map((y) => {
+  const w = byYear[y];
+  return `<div class="c" style="${w ? `border-top:2px solid ${KIT.TEAM[w.t].c1 || 'var(--line)'}` : ''}">${w ? crest(KIT.TEAM[w.t]) : '<span></span>'}<span class="yl">${y}</span></div>`;
+}).join('');
+$('#stripY').innerHTML = asc.map((y) => `<span class="${y % 5 === 0 ? 'dec' : ''}">${y}</span>`).join('');
+const byCountry = {};
+wins.forEach((w) => { const p = KIT.TEAM[w.t].pais || '—'; byCountry[p] = (byCountry[p] || 0) + 1; });
+const cc = Object.entries(byCountry).sort((a, b) => b[1] - a[1]);
+const palette = { Brasil: '#3ccf6e', Argentina: '#4f9be8', Equador: '#e7a33c' };
+$('#country').innerHTML = cc.map(([p, n]) => `<i style="width:${n / wins.length * 100}%;background:${palette[p] || '#6b7685'}"></i>`).join('');
+$('#cLegend').innerHTML = cc.map(([p, n]) => `<span style="--sw:${palette[p] || '#6b7685'}">${p}<b>${n}</b></span>`).join('') + `<span style="--sw:var(--line);margin-left:auto">temporada sem registro<b>${years.length - wins.length}</b></span>`;
+$('#strip-more').textContent = `${asc[0]}–${asc[asc.length - 1]} · títulos por país`;
+
+// Campeões por temporada
+const nthTitle = (w) => wins.filter((x) => x.t === w.t && x.y <= w.y).length;
+$('#champs tbody').innerHTML = years.map((y) => {
+  const w = byYear[y], s = D.seasons.find((x) => x.ano === y);
+  if (!w) return `<tr class="empty ${s.ativa ? 'cur' : ''}"><td class="y" style="color:var(--text-3)">${y}</td><td colspan="3" class="muted" style="font-size:12px">sem registro</td></tr>`;
+  const t = KIT.TEAM[w.t], c = w.nc ? null : KIT.COACH[w.c];
+  return `<tr class="${s.ativa ? 'cur' : ''}"><td class="y">${y}${s.ativa ? ' <span class="tag green" style="margin-left:6px">Atual</span>' : ''}</td>
+    <td><div class="cell-team">${crest(t)}<span>${t.nome}</span> <span class="pais">${t.pais || ''}</span></div></td>
+    <td>${c ? `<div class="cell-coach"><span class="ini">${KIT.initials(c.nome)}</span>${c.nome}</div>` : '<span class="nc">sem técnico do grupo</span>'}</td>
+    <td class="num">${nthTitle(w)}º</td>
+</tr>`;
+}).join('');
+
+// Lista compacta para celular
+$('#champsM').innerHTML = years.map((y) => {
+  const w = byYear[y], s = D.seasons.find((x) => x.ano === y);
+  if (!w) return `<div class="m-row empty ${s.ativa ? 'cur' : ''}"><span class="y">${y}</span><span class="t2">sem registro</span></div>`;
+  const t = KIT.TEAM[w.t], c = w.nc ? null : KIT.COACH[w.c];
+  return `<div class="m-row ${s.ativa ? 'cur' : ''}"><span class="y">${y}</span>${crest(t)}<div class="txt"><div class="t1">${t.nome}</div>
+    <div class="t2">${c ? c.nome : '<span class="nc">sem técnico do grupo</span>'} <span class="muted">· ${t.pais || ''}</span></div></div>
+    ${s.ativa ? '<span class="tag green">Atual</span>' : ''}<span class="nth">${nthTitle(w)}º</span></div>`;
+}).join('');
+$('#champ-more').textContent = `${years[years.length - 1]}–${years[0]} · mais recente primeiro`;
+
+// Clubes mais vencedores
+const clubs = {};
+wins.forEach((w) => (clubs[w.t] = clubs[w.t] || []).push(w));
+const cl = Object.entries(clubs).sort((a, b) => b[1].length - a[1].length || Math.min(...a[1].map((x) => x.y)) - Math.min(...b[1].map((x) => x.y)));
+let prev = null, pos = 0;
+$('#clubs tbody').innerHTML = cl.map(([tid, ws], i) => {
+  if (ws.length !== prev) { pos = i + 1; prev = ws.length; }
+  const t = KIT.TEAM[tid];
+  return `<tr><td style="width:34px"><span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span></td>
+    <td><div class="cell-team">${crest(t)}<span>${t.curto || t.nome}</span></div></td>
+    <td class="num"><span class="n-gold">${ws.length}</span></td>
+    <td><div class="yrs">${ws.sort((a, b) => a.y - b.y).map((w) => `<span class="yr ${w.nc ? 'nc2' : ''}">${w.y}</span>`).join('')}</div></td></tr>`;
+}).join('');
+
+// Técnicos mais vencedores
+const coaches = {};
+wins.filter((w) => !w.nc).forEach((w) => (coaches[w.c] = coaches[w.c] || []).push(w));
+const co = Object.entries(coaches).sort((a, b) => b[1].length - a[1].length || Math.min(...a[1].map((x) => x.y)) - Math.min(...b[1].map((x) => x.y)));
+prev = null; pos = 0;
+$('#coaches tbody').innerHTML = co.map(([cid, ws], i) => {
+  if (ws.length !== prev) { pos = i + 1; prev = ws.length; }
+  const c = KIT.COACH[cid], teams = [...new Set(ws.map((w) => w.t))];
+  return `<tr><td style="width:34px"><span class="pos ${pos <= 3 ? 'p' + pos : ''}">${pos}</span></td>
+    <td><div class="cell-coach"><span class="ini">${KIT.initials(c.nome)}</span><div>${c.nome}<div class="yrs" style="margin-top:3px">${[...ws].sort((a, b) => a.y - b.y).map((w) => `<span class="yr">${w.y}</span>`).join('')}</div></div></div></td>
+    <td class="num"><span class="n-gold">${ws.length}</span></td>
+    <td class="num">${ws.length * W}</td>
+    <td><div class="cell-team" style="gap:6px">${teams.map((t) => crest(KIT.TEAM[t])).join('')}</div></td></tr>`;
+}).join('');
+</script>
+</body></html>

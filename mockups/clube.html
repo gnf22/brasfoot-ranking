@@ -1,0 +1,304 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palmeiras — Clube</title><link rel="stylesheet" href="base.css">
+<style>
+/* Cabeçalho do clube: faixa sólida na cor principal + filete na secundária */
+.club-head { position: relative; background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.club-band { height: 4px; }
+.club-main { display: flex; align-items: center; gap: 20px; padding: 16px 20px 16px 0; }
+.club-crestbox { width: 140px; align-self: stretch; display: grid; place-items: center; margin: -16px 0 -16px 0; border-right: 1px solid var(--line-soft); }
+.club-crestbox img { width: 84px; height: 84px; object-fit: contain; }
+.club-id h1 { font: 600 26px/1.1 var(--num); letter-spacing: .3px; }
+.club-id .sub { display: flex; gap: 8px; align-items: center; margin-top: 6px; color: var(--text-2); font-size: 12px; }
+.club-id .sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--text-3); }
+.swatch { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 2px; overflow: hidden; }
+.swatch i { width: 12px; height: 12px; display: block; }
+.club-stats { margin-left: auto; display: flex; }
+.club-stats .st { padding: 0 20px; border-left: 1px solid var(--line-soft); min-width: 96px; }
+.club-stats .st b { display: block; font: 600 26px/1 var(--num); margin-top: 6px; }
+.club-stats .st b small { font-size: 13px; color: var(--text-3); font-weight: 500; margin-left: 2px; }
+.club-stats .st.gold b { color: var(--gold); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: stretch; }
+.split { display: grid; grid-template-columns: 1fr 1fr; }
+.split table + table { border-left: 1px solid var(--line); }
+.season-table td:nth-child(2) { width: 190px; }
+
+/* Sala de troféus */
+.cabinet { display: grid; grid-template-columns: repeat(3, 1fr); }
+.trophy { display: flex; gap: 12px; padding: 14px; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.cabinet .trophy:nth-child(3n) { border-right: 0; }
+.trophy .img { width: 48px; height: 56px; display: grid; place-items: center; flex: none; }
+.trophy .img img { width: 48px !important; height: 56px !important; }
+.trophy .n { font: 600 28px/1 var(--num); color: var(--gold); }
+.trophy .nm { font-weight: 600; font-size: 12.5px; margin-top: 3px; }
+.trophy .tp { font-size: 11px; color: var(--text-3); }
+.years { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.yr { font: 600 11px var(--num); padding: 2px 5px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-2); }
+.yr.nc { border-style: dashed; color: var(--text-3); }
+.legend { display: flex; gap: 14px; padding: 9px 14px; font-size: 11px; color: var(--text-3); }
+.legend .yr { margin-right: 5px; }
+
+/* Técnicos */
+.coach-cell { display: flex; align-items: center; gap: 9px; }
+.ini { width: 24px; height: 24px; border-radius: 2px; background: var(--panel-2); border: 1px solid var(--line); display: grid; place-items: center; font: 600 10px var(--num); color: var(--text-2); flex: none; }
+.table tr.best td { background: rgba(226,181,74,.05); }
+.table tr.latest td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.per { font-family: var(--num); color: var(--text-2); }
+.tcount { font: 600 12.5px var(--num); color: var(--gold); }
+.tcount.z { color: var(--text-3); font-weight: 400; }
+.mini { display: inline-flex; width: 110px; height: 5px; border-radius: 2px; overflow: hidden; background: var(--line); vertical-align: middle; }
+.mini i { display: block; height: 100%; }
+
+/* Melhor técnico */
+.best-coach { display: flex; gap: 14px; align-items: center; padding: 14px; }
+.best-coach .ini { width: 48px; height: 48px; font-size: 17px; border-color: var(--gold); color: var(--gold); }
+.best-coach .nm { font: 600 16px var(--num); }
+.best-coach .meta { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+.kv { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line-soft); }
+.kv div { padding: 10px 14px; border-right: 1px solid var(--line-soft); }
+.kv div:last-child { border-right: 0; }
+.kv b { display: block; font: 600 18px/1 var(--num); margin-top: 5px; }
+.rank2 { border-top: 1px solid var(--line-soft); }
+.rank2 .table td { height: 30px; }
+
+/* Temporada a temporada */
+.season-table td { height: 30px; }
+.season-table .y { font: 600 13px var(--num); color: var(--text-2); width: 46px; }
+.season-table tr.has-t .y { color: var(--gold); }
+.season-table tr.rel .y { color: var(--red); }
+.ev { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ev img { width: 16px !important; height: 16px !important; }
+.evt { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text); }
+.coach-s { color: var(--text-2); font-size: 12px; }
+.none { color: var(--text-3); font-size: 11.5px; }
+
+/* ---------- Celular ---------- */
+.m-list { display: none; }
+@media (max-width: 900px) {
+  .club-main { flex-wrap: wrap; gap: 0; padding: 0; }
+  .club-crestbox { width: 76px; margin: 0; padding: 10px 0; align-self: stretch; }
+  .club-crestbox img { width: 52px; height: 52px; }
+  .club-id { flex: 1; min-width: 0; padding: 10px 12px; }
+  .club-id h1 { font-size: 19px; }
+  .club-id .sub { margin-top: 4px; font-size: 11.5px; }
+  .club-stats { margin-left: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-soft); }
+  .club-stats .st { min-width: 0; padding: 9px 12px; border-left: 0; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .club-stats .st:nth-child(3n) { border-right: 0; }
+  .club-stats .st:nth-child(n+4) { border-bottom: 0; }
+  .club-stats .st b { font-size: 21px; margin-top: 4px; }
+  .club-stats .st .rate { font-size: 21px !important; }
+  .club-stats .label { font-size: 9.5px; letter-spacing: .5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #best .table td:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 150px; }
+
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .layout > *, .split > * { min-width: 0; }
+  .club-head, .panel { min-width: 0; max-width: 100%; }
+  .cabinet { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trophy > div:last-child { min-width: 0; }
+  .trophy .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cabinet .trophy:nth-child(3n) { border-right: 1px solid var(--line-soft); }
+  .cabinet .trophy:nth-child(2n) { border-right: 0; }
+  .cabinet .trophy:empty { display: none; }
+  .trophy { padding: 12px 10px; gap: 8px; }
+  .trophy .img, .trophy .img img { width: 34px !important; height: 44px !important; }
+  .trophy .n { font-size: 22px; }
+  .legend { flex-wrap: wrap; gap: 8px 14px; padding: 9px 12px; }
+  #cab-more { display: none; }
+
+  .best-coach { padding: 12px; }
+  .best-coach .ini { width: 40px; height: 40px; font-size: 14px; }
+  .kv div { padding: 9px 10px; }
+  .kv b { font-size: 16px; }
+
+  #coaches { display: none; }
+  .m-list { display: block; }
+  .m-item { padding: 9px 12px; border-bottom: 1px solid var(--line-soft); }
+  .m-item:last-child { border-bottom: 0; }
+  .m-item.latest { box-shadow: inset 3px 0 0 var(--accent); }
+  .m-item.best { background: rgba(226,181,74,.05); }
+  .m-l1 { display: flex; align-items: center; gap: 8px; }
+  .m-l1 .nm { font-weight: 600; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-l1 .per { margin-left: auto; font-size: 12.5px; flex: none; }
+  .m-l2 { display: flex; align-items: center; gap: 10px; margin-top: 5px; padding-left: 32px; font: 500 12px var(--num); color: var(--text-2); flex-wrap: wrap; }
+  .m-l2 .k { color: var(--text-3); font-family: var(--sans); font-size: 10.5px; margin-right: 2px; }
+  .m-l2 .end { margin-left: auto; display: flex; gap: 10px; }
+  .m-total { background: var(--panel-2); }
+
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .season-table { table-layout: fixed; }
+  .season-table th:nth-child(1), .season-table td:nth-child(1) { width: 46px; }
+  .season-table th:nth-child(2), .season-table td:nth-child(2) { width: 44%; }
+  .split table + table { border-left: 0; }
+  .split table + table thead { display: none; }
+  .season-table th:nth-child(3) { font-size: 0; }
+  .season-table th:nth-child(3)::after { content: "Eventos"; font-size: 10.5px; }
+  .season-table td { padding: 6px 8px; height: auto; white-space: normal; }
+  .season-table .y { width: 40px; }
+  .coach-s, .none { font-size: 11.5px; }
+  .ev { gap: 4px; }
+  .ev .muted:not(.evt .muted) { display: none; }
+  .evt { font-size: 11.5px; }
+  .evt .sem { display: none; }
+}
+</style></head><body>
+<template id="page">
+  <section class="club-head">
+    <div class="club-band" id="band"></div>
+    <div class="club-main">
+      <div class="club-crestbox" id="crest"></div>
+      <div class="club-id">
+        <div class="label" style="margin-bottom:4px">Clube</div>
+        <h1 id="name"></h1>
+        <div class="sub" id="sub"></div>
+      </div>
+      <div class="club-stats" id="stats"></div>
+    </div>
+  </section>
+
+  <nav class="tabs" style="margin-top:-4px">
+    <a class="tab active">Visão geral</a><a class="tab">Técnicos</a><a class="tab">Títulos</a><a class="tab">Temporadas</a>
+  </nav>
+
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head"><h3>Sala de troféus</h3><span class="more" id="cab-more"></span></div>
+      <div class="cabinet" id="cabinet"></div>
+      <div class="legend"><span><span class="yr">2030</span>com técnico do grupo</span><span><span class="yr nc">2041</span>sem técnico do grupo</span></div>
+    </section>
+    <section class="panel">
+      <div class="panel-head"><h3>Maior técnico da história</h3><span class="more">por títulos no clube</span></div>
+      <div id="best"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Técnicos do clube</h3><span class="more" id="coach-more"></span></div>
+    <table class="table" id="coaches">
+      <thead><tr><th>Técnico</th><th>Período</th><th class="num">Temp.</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">Saldo</th><th>V / E / D</th><th class="num">Aprov.</th><th class="num">Títulos</th><th class="num">Rebaix.</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="m-list" id="coachesM"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h3>Temporada a temporada</h3><span class="more" id="seas-more"></span></div>
+    <div class="split">
+      <table class="table season-table" id="seasonsA"><thead><tr><th>Ano</th><th>Técnico</th><th>Títulos / rebaixamentos</th></tr></thead><tbody></tbody></table>
+      <table class="table season-table" id="seasonsB"><thead><tr><th>Ano</th><th>Técnico</th><th>Títulos / rebaixamentos</th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+</template>
+<script src="data/dados.js"></script><script src="kit.js"></script>
+<script>
+KIT.shell({active:'teams', crumbs:['Clubes','Palmeiras']});
+const D = KIT.D, TID = 'SKOFddzTVbCHGWNkGAql', team = KIT.TEAM[TID];
+const $ = (s) => document.querySelector(s);
+const yearOf = (sid) => KIT.SEASON[sid] ? KIT.SEASON[sid].ano : null;
+
+const pass = D.coachTeams.filter((p) => p.t === TID).sort((a, b) => a.ini - b.ini);
+const cTitles = D.coachTitles.filter((t) => t.t === TID).map((t) => ({ ...t, y: yearOf(t.s) }));
+const tTitles = D.teamTitles.filter((t) => t.t === TID).map((t) => ({ ...t, y: yearOf(t.s), nc: true }));
+const allTitles = [...cTitles, ...tTitles];
+const rels = D.relegations.filter((r) => r.t === TID).map((r) => ({ ...r, y: yearOf(r.s) }));
+const sum = (k) => pass.reduce((a, p) => a + (+p[k] || 0), 0);
+const J = sum('j'), V = sum('v'), E = sum('e'), Dd = sum('d');
+const aprov = J ? (V * 3 + E) / (J * 3) * 100 : 0;
+const coachIds = [...new Set(pass.map((p) => p.c))];
+
+// Cabeçalho
+$('#band').style.background = team.c1;
+$('#band').style.borderBottom = `2px solid ${team.c2}`;
+$('#crest').innerHTML = KIT.crest(team, 'crest-lg');
+$('#crest').style.background = team.c1;
+document.querySelector('.club-head').style.background = `color-mix(in srgb, ${team.c1} 14%, var(--panel))`;
+$('#name').textContent = team.nome;
+$('#sub').innerHTML = `<span>${team.pais}</span><span class="dot"></span><span>${team.curto}</span><span class="dot"></span><span class="swatch"><i style="background:${team.c1}"></i><i style="background:${team.c2}"></i></span>`;
+const seasonsIn = new Set(); pass.forEach((p) => { for (let y = p.ini; y <= p.fim; y++) seasonsIn.add(y); });
+$('#stats').innerHTML = [
+  ['Títulos', allTitles.length, 'gold'],
+  ['Técnicos', coachIds.length],
+  ['Temporadas', seasonsIn.size],
+  ['Jogos', KIT.fmt(J)],
+  ['Aproveitamento', `<span class="rate ${KIT.rateClass(aprov)}" style="font-size:26px">${aprov.toFixed(1).replace('.', ',')}<small>%</small></span>`],
+  ['Rebaixamentos', rels.length],
+].map(([l, v, c]) => `<div class="st ${c || ''}"><div class="label">${l}</div><b>${v}</b></div>`).join('');
+
+// Sala de troféus (agrupado por competição, mais pontos primeiro)
+const byComp = {};
+allTitles.forEach((t) => (byComp[t.comp] = byComp[t.comp] || []).push(t));
+const comps = Object.keys(byComp).sort((a, b) => byComp[b].length - byComp[a].length || (D.weights[b] || 0) - (D.weights[a] || 0));
+$('#cabinet').innerHTML = comps.map((cid) => {
+  const c = KIT.COMP[cid], list = byComp[cid].sort((a, b) => a.y - b.y);
+  return `<div class="trophy"><div class="img">${KIT.trophy(c, 48)}</div><div>
+    <div class="n">${list.length}</div><div class="nm">${c.curto || c.nome}</div><div class="tp">${c.tipo} · ${D.weights[cid] ?? 0} pts</div>
+    <div class="years">${list.map((t) => `<span class="yr ${t.nc ? 'nc' : ''}">${t.y}</span>`).join('')}</div></div></div>`;
+}).join('');
+// completa a grade com células vazias
+const rem = (3 - (comps.length % 3)) % 3;
+$('#cabinet').innerHTML += '<div class="trophy"></div>'.repeat(rem);
+const ptsClub = cTitles.reduce((a, t) => a + (D.weights[t.comp] || 0), 0);
+$('#cab-more').textContent = `${allTitles.length} títulos · ${comps.length} competições · ${ptsClub} pts para técnicos`;
+
+// Técnicos (passagens por ordem de período)
+const sg = (n) => `<span style="color:${n > 0 ? 'var(--accent)' : n < 0 ? 'var(--red)' : 'var(--text-2)'}">${n > 0 ? '+' : ''}${n}</span>`;
+const latest = pass.reduce((m, p) => (p.atual || p.fim > m.fim ? p : m), pass[0]);
+const titlesIn = (p) => cTitles.filter((t) => t.c === p.c && t.y >= p.ini && t.y <= p.fim).length;
+const relsIn = (p) => rels.filter((r) => r.c === p.c && r.y >= p.ini && r.y <= p.fim).length;
+const bestT = Math.max(...pass.map(titlesIn));
+$('#coaches tbody').innerHTML = pass.map((p) => {
+  const c = KIT.COACH[p.c], a = p.j ? (p.v * 3 + p.e) / (p.j * 3) * 100 : 0, nt = titlesIn(p), nr = relsIn(p);
+  const per = p.ini === p.fim ? `${p.ini}` : `${p.ini}–${p.fim}`;
+  const tag = p.atual ? ' <span class="tag green">Atual</span>' : p === latest ? ' <span class="tag">Último</span>' : '';
+  return `<tr class="${nt === bestT && nt ? 'best' : ''} ${p === latest ? 'latest' : ''}">
+    <td><div class="coach-cell"><span class="ini">${KIT.initials(c.nome)}</span><span>${c.nome}</span>${tag}</div></td>
+    <td class="per">${per}</td><td class="num">${p.fim - p.ini + 1}</td>
+    <td class="num">${p.j}</td><td class="num" style="color:var(--accent)">${p.v}</td><td class="num">${p.e}</td><td class="num" style="color:var(--red)">${p.d}</td>
+    <td class="num">${p.gp}</td><td class="num muted">${p.gc}</td><td class="num">${sg(p.gp - p.gc)}</td>
+    <td><span class="mini"><i style="width:${p.v / p.j * 100}%;background:var(--accent)"></i><i style="width:${p.e / p.j * 100}%;background:#5b6573"></i><i style="width:${p.d / p.j * 100}%;background:var(--red)"></i></span></td>
+    <td class="num">${KIT.rate(a)}</td>
+    <td class="num"><span class="tcount ${nt ? '' : 'z'}">${nt || '–'}</span></td>
+    <td class="num">${nr ? `<span style="color:var(--red);font-family:var(--num)">${nr}</span>` : '<span class="muted">–</span>'}</td></tr>`;
+}).join('') + `<tr><td><b>Total</b> <span class="muted">· ${coachIds.length} técnicos</span></td><td class="per">${pass[0].ini}–${latest.fim}</td><td class="num">${seasonsIn.size}</td><td class="num"><b>${J}</b></td><td class="num" style="color:var(--accent)">${V}</td><td class="num">${E}</td><td class="num" style="color:var(--red)">${Dd}</td><td class="num">${sum('gp')}</td><td class="num muted">${sum('gc')}</td><td class="num">${sg(sum('gp') - sum('gc'))}</td><td></td><td class="num">${KIT.rate(aprov)}</td><td class="num"><span class="tcount">${cTitles.length}</span></td><td class="num" style="color:var(--red);font-family:var(--num)">${rels.length}</td></tr>`;
+
+// Lista compacta para celular
+$('#coachesM').innerHTML = pass.map((p) => {
+  const c = KIT.COACH[p.c], a = p.j ? (p.v * 3 + p.e) / (p.j * 3) * 100 : 0, nt = titlesIn(p), nr = relsIn(p);
+  const per = p.ini === p.fim ? `${p.ini}` : `${p.ini}–${p.fim}`;
+  const tag = p.atual ? '<span class="tag green">Atual</span>' : p === latest ? '<span class="tag">Último</span>' : '';
+  return `<div class="m-item ${nt === bestT && nt ? 'best' : ''} ${p === latest ? 'latest' : ''}">
+    <div class="m-l1"><span class="ini">${KIT.initials(c.nome)}</span><span class="nm">${c.nome}</span>${tag}<span class="per">${per}</span></div>
+    <div class="m-l2"><span><span class="k">J</span>${p.j}</span>${KIT.wdl(p.v, p.e, p.d)}${KIT.rate(a)}
+      <span class="end"><span><span class="k">Tít.</span><span class="tcount ${nt ? '' : 'z'}">${nt || '–'}</span></span><span><span class="k">Reb.</span>${nr ? `<span style="color:var(--red)">${nr}</span>` : '<span class="muted">–</span>'}</span></span></div></div>`;
+}).join('') + `<div class="m-item m-total"><div class="m-l1"><span class="nm">Total · ${coachIds.length} técnicos</span><span class="per">${pass[0].ini}–${latest.fim}</span></div>
+  <div class="m-l2" style="padding-left:0"><span><span class="k">J</span>${J}</span>${KIT.wdl(V, E, Dd)}${KIT.rate(aprov)}<span class="end"><span><span class="k">Tít.</span><span class="tcount">${cTitles.length}</span></span><span><span class="k">Reb.</span><span style="color:var(--red)">${rels.length}</span></span></span></div></div>`;
+$('#coach-more').textContent = `${pass.length} passagens, por período`;
+
+// Melhor técnico por títulos no clube
+const agg = coachIds.map((id) => {
+  const ps = pass.filter((p) => p.c === id), s = (k) => ps.reduce((a, p) => a + p[k], 0);
+  const ts = cTitles.filter((t) => t.c === id), j = s('j');
+  return { id, c: KIT.COACH[id], t: ts.length, pts: ts.reduce((a, t) => a + (D.weights[t.comp] || 0), 0), j, v: s('v'), e: s('e'), d: s('d'), aprov: j ? (s('v') * 3 + s('e')) / (j * 3) * 100 : 0, seas: ps.reduce((a, p) => a + p.fim - p.ini + 1, 0), ps };
+}).sort((a, b) => b.t - a.t || b.pts - a.pts || b.j - a.j);
+const b = agg[0];
+$('#best').innerHTML = `<div class="best-coach"><span class="ini">${KIT.initials(b.c.nome)}</span><div><div class="nm">${b.c.nome}</div>
+  <div class="meta">${b.ps.map((p) => p.ini === p.fim ? p.ini : p.ini + '–' + p.fim).join(', ')} · ${b.ps.length} passagens</div></div>
+  <div style="margin-left:auto;text-align:right"><div class="label">Títulos</div><div style="font:600 30px/1 var(--num);color:var(--gold);margin-top:4px">${b.t}</div></div></div>
+  <div class="kv"><div><span class="label">Pontos</span><b>${b.pts}</b></div><div><span class="label">Jogos</span><b>${b.j}</b></div><div><span class="label">Temp.</span><b>${b.seas}</b></div><div><span class="label">Aprov.</span><b>${KIT.rate(b.aprov).replace('class="rate', 'style="font-size:18px" class="rate')}</b></div></div>
+  <div class="rank2"><table class="table"><tbody>${agg.map((x, i) => `<tr><td style="width:34px"><span class="pos ${i < 3 ? 'p' + (i + 1) : ''}">${i + 1}</span></td><td>${x.c.nome}</td><td class="num"><span class="tcount ${x.t ? '' : 'z'}">${x.t}</span> <span class="muted" style="font-family:var(--sans);font-size:11px">tít.</span></td><td class="num">${x.j} <span class="muted" style="font-family:var(--sans);font-size:11px">J</span></td><td class="num">${KIT.rate(x.aprov)}</td></tr>`).join('')}</tbody></table></div>`;
+
+// Temporada a temporada
+const years = D.seasons.map((s) => s.ano).sort((a, b) => b - a);
+const coachOfYear = (y) => pass.filter((p) => y >= p.ini && y <= p.fim).map((p) => KIT.COACH[p.c].nome);
+const rowsS = years.map((y) => {
+  const ts = allTitles.filter((t) => t.y === y), rs = rels.filter((r) => r.y === y), cs = coachOfYear(y);
+  const ev = ts.map((t) => `<span class="evt">${KIT.trophy(KIT.COMP[t.comp], 16)}${KIT.COMP[t.comp].curto || KIT.COMP[t.comp].nome}${t.nc ? ' <span class="muted sem">(s/ téc.)</span>' : ''}</span>`)
+    .concat(rs.map((r) => `<span class="tag red">Rebaixado</span> <span class="muted" style="font-size:11.5px">${r.comp}</span>`));
+  return `<tr class="${ts.length ? 'has-t' : ''} ${rs.length ? 'rel' : ''}"><td class="y">${y}</td>
+    <td>${cs.length ? `<span class="coach-s">${cs.join(', ')}</span>` : '<span class="none">sem técnico do grupo</span>'}</td>
+    <td><div class="ev">${ev.length ? ev.join('<span class="muted">·</span>') : '<span class="none">–</span>'}</div></td></tr>`;
+});
+$('#seasonsA tbody').innerHTML = rowsS.slice(0, 12).join('');
+$('#seasonsB tbody').innerHTML = rowsS.slice(12).join('');
+$('#seas-more').textContent = `${years[years.length - 1]}–${years[0]}`;
+</script>
+</body></html>

@@ -1,0 +1,8 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Visualização no celular</title><link rel="stylesheet" href="base.css">
+<style>body{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px;min-height:100vh}
+.top{display:flex;gap:16px;align-items:center;color:var(--text-3);font-size:12px}.top a{color:var(--accent)}
+.phone{width:414px;height:868px;border:12px solid #05070a;border-radius:38px;box-shadow:0 0 0 1px #2a313c;overflow:hidden;background:#000}
+.phone iframe{width:398px;height:844px;border:0;display:block}</style></head><body>
+<div class="top"><a href="index.html">‹ voltar aos protótipos</a><span id="nome"></span></div>
+<div class="phone"><iframe id="f"></iframe></div>
+<script>const p=new URLSearchParams(location.search).get('p')||'dashboard.html';const f=document.getElementById('f');f.src=p;document.getElementById('nome').textContent=p.replace('.html','')+' · 390 × 844 · role dentro do celular';</script></body></html>

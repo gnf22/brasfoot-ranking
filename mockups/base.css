@@ -1,0 +1,165 @@
+/* Base visual comum dos protótipos — estilo Football Manager, modo escuro.
+   Tipografia: Segoe UI para texto, Bahnschrift (condensada, tipo DIN) para números e títulos. */
+
+:root {
+  --bg: #0f1218;          /* fundo da aplicação */
+  --nav: #0b0e13;         /* menu lateral */
+  --panel: #161b23;       /* painéis */
+  --panel-2: #1b212b;     /* cabeçalho de painel / linhas alternadas */
+  --row-hover: #212935;
+  --line: #262e3a;        /* bordas finas */
+  --line-soft: #1f2631;
+  --text: #e6e9ee;
+  --text-2: #a3acb9;      /* secundário */
+  --text-3: #6b7685;      /* rótulos, legendas */
+  --accent: #3ccf6e;      /* verde FM */
+  --accent-2: #1f8f47;
+  --accent-bg: rgba(60, 207, 110, .12);
+  --gold: #e2b54a;
+  --silver: #b9c2cc;
+  --bronze: #c98a4b;
+  --red: #e0524f;
+  --amber: #e7a33c;
+  --blue: #4f9be8;
+  --head-h: 52px;
+  --nav-w: 232px;
+  --radius: 4px;
+  --num: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+  --sans: "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); color: var(--text); font: 13px/1.4 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+img { display: block; }
+
+/* ---------- Estrutura ---------- */
+.app { display: grid; grid-template-columns: var(--nav-w) 1fr; min-height: 100vh; }
+.nav { background: var(--nav); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; }
+.nav-brand { height: var(--head-h); display: flex; align-items: center; gap: 10px; padding: 0 18px; border-bottom: 1px solid var(--line-soft); }
+.nav-brand .mark { width: 26px; height: 26px; border-radius: 3px; background: var(--accent); color: #07240f; font: 700 13px var(--num); display: grid; place-items: center; letter-spacing: .5px; }
+.nav-brand .name { font: 600 14px var(--num); letter-spacing: .6px; text-transform: uppercase; }
+.nav-brand .name small { display: block; font: 400 10px var(--sans); color: var(--text-3); letter-spacing: 0; text-transform: none; }
+.nav-group { padding: 14px 10px 4px; }
+.nav-group-title { font: 600 10px var(--sans); color: var(--text-3); letter-spacing: 1.2px; text-transform: uppercase; padding: 0 10px 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 3px; color: var(--text-2); font-weight: 500; position: relative; }
+.nav-item svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; flex: none; }
+.nav-item:hover { background: var(--panel); color: var(--text); }
+.nav-item.active { background: var(--panel-2); color: var(--text); }
+.nav-item.active::before { content: ""; position: absolute; left: -10px; top: 6px; bottom: 6px; width: 3px; background: var(--accent); border-radius: 0 2px 2px 0; }
+.nav-item .count { margin-left: auto; font: 500 11px var(--num); color: var(--text-3); }
+.nav-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line-soft); display: flex; align-items: center; gap: 10px; }
+.nav-foot .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--panel-2); display: grid; place-items: center; font: 600 12px var(--num); color: var(--text-2); }
+.nav-foot .who { font-size: 12px; line-height: 1.25; }
+.nav-foot .who small { color: var(--text-3); font-size: 11px; display: block; }
+
+.main { display: flex; flex-direction: column; min-width: 0; }
+.topbar { height: var(--head-h); display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line-soft); background: var(--bg); }
+.crumbs { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
+.crumbs b { color: var(--text); font-weight: 600; }
+.crumbs .sep { opacity: .5; }
+.topbar .season { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-2); }
+.topbar .season .chip { font: 600 12px var(--num); background: var(--panel-2); border: 1px solid var(--line); padding: 4px 10px; border-radius: 3px; color: var(--text); }
+.search { display: flex; align-items: center; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; height: 30px; padding: 0 10px; width: 260px; color: var(--text-3); font-size: 12px; }
+
+.content { padding: 20px 24px 32px; display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- Cabeçalho de página (faixa tipo FM) ---------- */
+.page-head { display: flex; align-items: center; gap: 16px; }
+.page-head h1 { font: 600 22px var(--num); letter-spacing: .3px; }
+.page-head p { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.page-head .actions { margin-left: auto; display: flex; gap: 8px; }
+
+/* Abas logo abaixo do cabeçalho, como no FM */
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+.tab { padding: 9px 14px; font-weight: 600; font-size: 12px; color: var(--text-3); letter-spacing: .3px; border-bottom: 2px solid transparent; margin-bottom: -1px; text-transform: uppercase; }
+.tab.active { color: var(--text); border-color: var(--accent); }
+
+/* ---------- Painéis ---------- */
+.panel { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.panel-head { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px; background: var(--panel-2); border-bottom: 1px solid var(--line-soft); }
+.panel-head h3 { font: 600 11px var(--sans); letter-spacing: 1.1px; text-transform: uppercase; color: var(--text-2); }
+.panel-head .more { margin-left: auto; font-size: 11px; color: var(--text-3); }
+.panel-body { padding: 14px; }
+
+/* ---------- Tabelas densas ---------- */
+.table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.table th { text-align: left; font: 600 10.5px var(--sans); letter-spacing: .9px; text-transform: uppercase; color: var(--text-3); padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel-2); white-space: nowrap; }
+.table td { padding: 0 10px; height: 34px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.table tr:nth-child(even) td { background: rgba(255,255,255,.012); }
+.table tr:hover td { background: var(--row-hover); }
+.table .num { font-family: var(--num); text-align: right; font-variant-numeric: tabular-nums; }
+.table .center { text-align: center; }
+.table th.num { text-align: right; }
+.table .sorted { color: var(--accent); }
+
+/* ---------- Pequenos componentes ---------- */
+.crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
+.crest-lg { width: 64px; height: 64px; object-fit: contain; }
+.crest-ph { width: 22px; height: 22px; border-radius: 3px; display: grid; place-items: center; font: 700 9px var(--num); flex: none; }
+.cell-team { display: flex; align-items: center; gap: 8px; }
+.pos { font: 600 13px var(--num); color: var(--text-3); width: 28px; display: inline-block; text-align: center; }
+.pos.p1 { color: var(--gold); } .pos.p2 { color: var(--silver); } .pos.p3 { color: var(--bronze); }
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 3px; font: 600 10.5px var(--sans); letter-spacing: .4px; text-transform: uppercase; background: var(--panel-2); color: var(--text-2); border: 1px solid var(--line); }
+.tag.green { color: var(--accent); background: var(--accent-bg); border-color: transparent; }
+.tag.red { color: var(--red); background: rgba(224,82,79,.12); border-color: transparent; }
+.tag.gold { color: var(--gold); background: rgba(226,181,74,.12); border-color: transparent; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 3px; font: 600 12px var(--sans); background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
+.btn.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+.muted { color: var(--text-3); }
+.big-num { font: 600 28px/1 var(--num); letter-spacing: .3px; }
+.label { font: 600 10.5px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); }
+
+/* Aproveitamento em cores por faixa (como atributos no FM) */
+.rate { font: 600 12.5px var(--num); }
+.rate.r1 { color: var(--accent); }   /* >= 55 */
+.rate.r2 { color: #9bd45a; }         /* 50–55 */
+.rate.r3 { color: var(--amber); }    /* 45–50 */
+.rate.r4 { color: var(--red); }      /* < 45 */
+
+/* V-E-D */
+.wdl { font: 500 12px var(--num); color: var(--text-3); }
+.wdl .w { color: var(--accent); } .wdl .d { color: var(--text-2); } .wdl .l { color: var(--red); }
+
+/* Barra fina (forma/proporção) */
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; }
+.bar > i { display: block; height: 100%; }
+
+.grid { display: grid; gap: 16px; }
+
+/* ---------- Celular e tablet ---------- */
+.mobile-bar, .top-mobile { display: none; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .nav { display: none; }
+  .topbar { position: sticky; top: 0; z-index: 20; height: 48px; padding: 0 14px; gap: 10px; background: var(--nav); }
+  .topbar .search, .topbar .season > span:first-child { display: none; }
+  .top-mobile { display: flex; align-items: center; gap: 10px; }
+  .top-mobile .mark { width: 24px; height: 24px; border-radius: 3px; background: var(--accent); color: #07240f; font: 700 12px var(--num); display: grid; place-items: center; }
+  .crumbs > span { display: none; }
+  .crumbs b { font: 600 15px var(--num); letter-spacing: .3px; }
+  .content { padding: 14px 12px 84px; gap: 12px; }
+  .page-head { flex-wrap: wrap; gap: 10px; }
+  .page-head h1 { font-size: 19px; }
+  .page-head .actions { margin-left: 0; width: 100%; }
+  .tabs { overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { white-space: nowrap; padding: 9px 11px; }
+  .panel-head { padding: 0 12px; }
+  .panel-body { padding: 12px; }
+  .table td { height: 38px; }
+  .mobile-bar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; height: 62px; background: var(--nav); border-top: 1px solid var(--line); z-index: 30; padding-bottom: env(safe-area-inset-bottom); }
+  .mobile-bar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-3); font: 600 10px var(--sans); letter-spacing: .3px; position: relative; }
+  .mobile-bar a svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+  .mobile-bar a.active { color: var(--text); }
+  .mobile-bar a.active::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 2px; background: var(--accent); }
+}
+
+/* Barras de rolagem discretas no tema escuro (no celular o sistema já usa a barra fina que some sozinha) */
+html { scrollbar-width: thin; scrollbar-color: #2b3340 transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2b3340; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3a4452; }
