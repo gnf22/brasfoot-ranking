@@ -75,6 +75,30 @@
 .note b { color: var(--text); }
 .avatar-s { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 600 9px var(--num); background: #1e2531; border: 1px solid var(--accent-2); color: var(--text); }
 .kbd { font: 600 11px var(--num); padding: 1px 5px; border: 1px solid var(--line); border-radius: 3px; color: var(--text-2); }
+
+.ptable td { vertical-align: middle; }
+.who-cell { display: flex; align-items: center; gap: 9px; }
+.who-cell .av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--num); background: #1e2531; border: 2px solid var(--line); flex: none; }
+.who-cell .nm { font-weight: 600; font-size: 13px; }
+.who-cell small { display: block; font-size: 11px; color: var(--text-3); margin-top: 1px; }
+.who-cell small.ok { color: var(--accent); }
+.who-cell small.new { color: var(--amber); }
+.club-cell { display: flex; align-items: center; gap: 8px; }
+.club-cell img { width: 22px; height: 22px; object-fit: contain; }
+.n { font: 600 13px var(--num); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.n.dim { color: var(--text-3); }
+.tt { color: var(--gold); font: 600 12px var(--num); }
+.foot-note { padding: 10px 14px; font-size: 12px; color: var(--text-3); border-top: 1px solid var(--line-soft); line-height: 1.5; }
+.foot-note b { color: var(--text-2); }
+.h2h { width: 100%; }
+.h2h td { padding: 6px 10px; border-top: 1px solid var(--line-soft); font-size: 12.5px; }
+.h2h .vs { color: var(--text-3); text-align: center; width: 18px; }
+.h2h .score { font: 600 13px var(--num); text-align: center; white-space: nowrap; }
+.h2h .score .w { color: var(--accent); }
+.h2h .score .l { color: var(--red); }
+.pairname { font-weight: 600; }
+.pairname small { display: block; font-weight: 400; font-size: 11px; color: var(--text-3); }
+.games { font-size: 11px; color: var(--text-3); }
 </style></head><body>
 <template id="page">
   <div class="page-head">
@@ -84,44 +108,36 @@
     </div>
   </div>
 
-  <div class="steps">
-    <div class="step done"><span class="n">✓</span><div>Arquivo<small>temporada lida</small></div></div>
-    <div class="step on"><span class="n">2</span><div>Técnicos<small>quem é quem no ranking</small></div></div>
-    <div class="step"><span class="n">3</span><div>Clubes e competições<small>nomes do jogo → cadastro</small></div></div>
-    <div class="step"><span class="n">4</span><div>Conferir e gravar<small>o que vai mudar</small></div></div>
-  </div>
-
   <div class="cols2">
     <div class="stack">
       <section class="panel" id="arquivo"></section>
-      <section class="panel" id="tecnicos"></section>
+      <section class="panel" id="participantes"></section>
       <section class="panel" id="nomes"></section>
     </div>
     <div class="stack">
-      <section class="panel" id="gravar"></section>
-      <section class="panel" id="futnews"></section>
       <section class="panel" id="h2h"></section>
+      <section class="panel" id="gravar"></section>
     </div>
   </div>
 </template>
 <script src="data/dados.js"></script>
 <script src="data/temporada_2027.js"></script>
+<script src="data/futnews_donos.js"></script>
 <script src="kit.js"></script>
 <script>
-const T = window.TEMPORADA, D = KIT.D;
+const T = window.TEMPORADA, D = KIT.D, DONOS = window.FUTNEWS_DONOS;
 KIT.shell({ active: 'settings', crumbs: ['Admin', 'Importar temporada'] });
 const br = (iso) => iso ? iso.split('-').reverse().join('/') : '';
 const norm = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+const C = T.clubes, K = T.competicoes;
 
-// ---------------------------------------------------------------- ligação de nomes (mesma regra da implementação)
-// clube: o nome do jogo aparece inteiro no nome do ranking ("Palmeiras" → "Sociedade Esportiva Palmeiras")
-function clubCandidates(nome) {
+// ---------------------------------------------------------------- ligações (mesma regra da implementação)
+function rankTeams(nome) { // o nome do jogo aparece inteiro no nome do ranking
   const n = norm(nome);
   const all = D.teams.filter((t) => t.tipo !== 'Selecao' && (' ' + norm(t.nome) + ' ').includes(' ' + n + ' '));
-  const exato = all.filter((t) => norm(t.nome) === n);
-  return exato.length ? exato : all;
+  const ex = all.filter((t) => norm(t.nome) === n);
+  return ex.length ? ex : all;
 }
-// competições: palavras do jogo traduzidas para o cadastro
 const COMP_ALIAS = [
   [/brasileirao serie a/, 'Campeonato Brasileiro Série A'], [/brasileirao serie b/, 'Campeonato Brasileiro Série B'],
   [/libertadores/, 'Copa Libertadores da América'], [/sudamericana|sul americana/, 'Copa Sul-Americana'],
@@ -129,130 +145,134 @@ const COMP_ALIAS = [
   [/mundial de clubes|club world cup/, 'Copa do Mundo de Clubes da FIFA'], [/intercontinental/, 'Copa Intercontinental da FIFA'],
   [/^copa do mundo$/, 'Copa do Mundo'], [/eurocopa|^euro/, 'Eurocopa'], [/copa america/, 'Copa América'], [/finalissima/, 'Finalíssima'],
 ];
-function compMatch(nome) {
-  const n = norm(nome);
-  for (const [re, alvo] of COMP_ALIAS) if (re.test(n)) return D.competitions.find((c) => c.nome === alvo) || null;
-  return null;
+const rankComp = (nome) => { const n = norm(nome); for (const [re, a] of COMP_ALIAS) if (re.test(n)) return D.competitions.find((c) => c.nome === a) || null; return null; };
+const rankCoach = (nome) => D.coaches.find((c) => norm(c.nome) === norm(nome)) || null;
+
+// participantes: dono de cada clube no FutNews → clube do jogo com o mesmo nome (no Brasil)
+const parts = DONOS.map((d) => {
+  const ci = C.findIndex((c) => c.nome === d.clube && c.pais === 'Brasil');
+  return { ...d, ci, club: C[ci], coach: rankCoach(d.dono) };
+}).filter((p) => p.ci >= 0);
+const byClub = Object.fromEntries(parts.map((p) => [p.ci, p]));
+
+// números de cada clube no ano, a partir dos jogos
+function stats(ci) {
+  const s = { j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 };
+  for (const [, , h, a, gh, ga] of T.jogos) {
+    if (h !== ci && a !== ci) continue;
+    const pro = h === ci ? gh : ga, con = h === ci ? ga : gh;
+    s.j++; s.gp += pro; s.gc += con;
+    if (pro > con) s.v++; else if (pro < con) s.d++; else s.e++;
+  }
+  s.aprov = s.j ? (s.v * 3 + s.e) / (s.j * 3) * 100 : 0;
+  return s;
 }
+const titulosDe = (ci) => T.campeoes.filter((x) => x.campeao === ci && rankComp(K[x.competicao].nome)).map((x) => rankComp(K[x.competicao].nome));
+const sitCls = { 'Promovido': 'up', 'Permaneceu': 'stay', 'Rebaixado': 'down', 'Campeão': 'champ' };
 
-const coach = T.tecnicos[0];
-const gustavo = D.coaches.find((c) => c.nome === 'Gustavo Nascimento');
-
-// ---------------------------------------------------------------- 1. arquivo
-const humanos = T.tecnicos.length, comCampeao = T.campeoes.length;
-const noRanking = T.campeoes.filter((c) => compMatch(c.competicao)).length;
+// ---------------------------------------------------------------- arquivo
+const valem = T.campeoes.filter((x) => rankComp(K[x.competicao].nome)).length;
 document.getElementById('arquivo').innerHTML = `
   <div class="panel-head"><h3>Arquivo</h3><span class="more">trocar arquivo</span></div>
   <div class="file">
     <div class="ico">JSON</div>
-    <div><div class="name">temporada_${T.ano}.json</div><div class="sub">Exportado do jogo em ${br(T.dataNoJogo)} · formato ${T.formato} v${T.versao}</div></div>
+    <div><div class="name">temporada_${T.ano}.json</div><div class="sub">Exportado do jogo em ${br(T.dataNoJogo)} · ${Math.round(JSON.stringify(T).length / 1024)} KB</div></div>
     <span class="tag">Temporada ${T.ano}</span>
   </div>
   <div class="facts">
-    <div class="fact"><div class="label">Técnicos humanos</div><div class="v">${humanos}</div></div>
-    <div class="fact"><div class="label">Passagens</div><div class="v">${T.tecnicos.reduce((a, t) => a + t.passagens.length, 0)}</div></div>
-    <div class="fact"><div class="label">Campeões no arquivo</div><div class="v">${comCampeao}</div></div>
-    <div class="fact"><div class="label">Valem no ranking</div><div class="v">${noRanking}</div></div>
-    <div class="fact"><div class="label">Confrontos diretos</div><div class="v">${T.confrontos.length}</div></div>
+    <div class="fact"><div class="label">Jogos</div><div class="v">${KIT.fmt(T.jogos.length)}</div></div>
+    <div class="fact"><div class="label">Clubes</div><div class="v">${KIT.fmt(C.length)}</div></div>
+    <div class="fact"><div class="label">Competições</div><div class="v">${K.length}</div></div>
+    <div class="fact"><div class="label">Campeões</div><div class="v">${T.campeoes.length}</div></div>
+    <div class="fact"><div class="label">Valem no ranking</div><div class="v">${valem}</div></div>
   </div>
   ${T.temporadaCompleta ? '' : `<div class="warn"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>
-    <div><b>A temporada ainda não terminou no jogo</b> (exportado em ${br(T.dataNoJogo)}, ainda há jogos no calendário). Dá para importar agora e importar de novo no fim: o ranking substitui os números de ${T.ano} em vez de somar duas vezes. Os campeões que ainda não saíram (como a Série A) entram na segunda importação.</div></div>`}`;
+    <div><b>A temporada ainda não terminou no jogo</b> (exportado em ${br(T.dataNoJogo)}). Dá para importar agora e de novo no fim: o ranking substitui os números de ${T.ano} em vez de somar duas vezes.</div></div>`}`;
 
-// ---------------------------------------------------------------- 2. técnicos
-const sitCls = { 'Promovido': 'up', 'Permaneceu': 'stay', 'Rebaixado': 'down', 'Campeão': 'champ' };
-const stintHtml = (p) => {
-  const cands = clubCandidates(p.clube);
-  const team = cands.length === 1 ? cands[0] : null;
-  const liga = p.ligas[0];
-  const per = p.inicio ? (p.fim ? `${br(p.inicio)} a ${br(p.fim)}` : `desde ${br(p.inicio)}`) : 'temporada toda';
-  return `<div class="stint">${KIT.crest(team)}<div>${p.clube}<span class="when"> · ${per}</span>${liga ? `<div class="when">${liga.competicao}: ${liga.posicao}º de ${liga.de}<span class="sit ${sitCls[liga.situacao]}">${liga.situacao}</span></div>` : ''}</div>
-    <div class="nums"><b>${p.jogos}</b> J · ${KIT.wdl(p.vitorias, p.empates, p.derrotas)} · ${p.golsMarcados}–${p.golsSofridos}</div></div>`;
-};
-document.getElementById('tecnicos').innerHTML = `
-  <div class="panel-head"><h3>Técnicos do jogo → técnicos do ranking</h3><span class="more">${humanos} técnico${humanos > 1 ? 's' : ''} humano${humanos > 1 ? 's' : ''} no save</span></div>
-  <table class="table map">
-    <thead><tr><th style="width:150px">No jogo</th><th>Passagens em ${T.ano}</th><th style="width:28px"></th><th style="width:250px">No ranking</th></tr></thead>
-    <tbody>${T.tecnicos.map((t) => `
-      <tr>
-        <td><div class="game-name">${t.nome}<small>clube atual: ${t.clubeAtual || '—'}</small></div></td>
-        <td><div class="stints">${t.passagens.map(stintHtml).join('')}</div></td>
-        <td class="arrow">→</td>
-        <td>
-          <div class="select ok"><span class="avatar-s">${KIT.initials(gustavo.nome)}</span>${gustavo.nome}<span class="caret">▾</span></div>
-          <div class="hint">Escolhido por você · fica guardado para as próximas importações</div>
-        </td>
-      </tr>`).join('')}
-    </tbody>
+// ---------------------------------------------------------------- participantes
+const pRows = parts.map((p) => {
+  const s = stats(p.ci), lg = p.club.liga != null ? K[p.club.liga] : null, tit = titulosDe(p.ci);
+  const team = rankTeams(p.clube);
+  return `<tr>
+    <td><div class="who-cell"><span class="av" style="border-color:${p.cor || 'var(--line)'}">${KIT.initials(p.dono)}</span><div><div class="nm">${p.dono}</div>${p.coach ? '<small class="ok">no ranking</small>' : '<small class="new">novo no ranking: será criado</small>'}</div></div></td>
+    <td><div class="club-cell">${p.logo ? `<img src="${p.logo}" alt="">` : ''}${p.clube}</div></td>
+    <td>${lg ? `${lg.nome.replace('Brasileirão - ', '')}: <b>${p.club.posicao}º</b><span class="sit ${sitCls[p.club.situacao]}">${p.club.situacao}</span>` : '—'}</td>
+    <td class="n">${s.j}</td><td class="n">${KIT.wdl(s.v, s.e, s.d)}</td><td class="n">${s.gp}–${s.gc}</td><td class="n">${KIT.rate(s.aprov)}</td>
+    <td class="n">${tit.length ? `<span class="tt">${tit.length}</span>` : '<span class="dim">—</span>'}</td>
+  </tr>`;
+}).join('');
+document.getElementById('participantes').innerHTML = `
+  <div class="panel-head"><h3>Participantes em ${T.ano}</h3><span class="more">donos dos clubes no FutNews</span></div>
+  <table class="table ptable">
+    <thead><tr><th>Técnico</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V-E-D</th><th class="num">Gols</th><th class="num">Aprov.</th><th class="num">Tít.</th></tr></thead>
+    <tbody>${pRows}</tbody>
   </table>
-  <div class="note">A lista oferece os ${D.coaches.length} técnicos do ranking, <b>"Criar técnico novo"</b> e <b>"Não importar"</b>. Quando o clube do técnico no jogo tem dono no FutNews, o dono já vem sugerido.</div>`;
+  <div class="foot-note">O dono de cada clube vem do FutNews e os números saem dos ${KIT.fmt(T.jogos.length)} jogos do arquivo, somando todas as competições. <b>Trocou de clube no meio do ano?</b> Informe a data e os jogos antes dela ficam com o técnico anterior.</div>`;
 
-// ---------------------------------------------------------------- 3. clubes e competições
-const clubes = [...new Set(T.tecnicos.flatMap((t) => t.passagens.map((p) => p.clube)))];
-const campeoesRanking = T.campeoes.filter((c) => compMatch(c.competicao));
-const clubesTitulo = [...new Set(campeoesRanking.map((c) => c.campeao).filter(Boolean))];
-const todosClubes = [...new Set([...clubes, ...clubesTitulo])];
-const comps = [...new Set([...T.tecnicos.flatMap((t) => t.passagens.flatMap((p) => p.ligas.map((l) => l.competicao))), ...campeoesRanking.map((c) => c.competicao)])];
-const clubRow = (nome) => {
-  const c = clubCandidates(nome);
-  const uso = clubes.includes(nome) ? 'passagem de técnico' : 'campeão';
-  let sel, hint;
-  if (c.length === 1) { sel = `<div class="select ok">${KIT.crest(c[0])}${c[0].nome}<span class="caret">▾</span></div>`; hint = `<div class="hint ok">Encontrado pelo nome</div>`; }
-  else if (c.length > 1) { sel = `<div class="select ask">Escolha: ${c.map((x) => x.nome).join(' ou ')}<span class="caret">▾</span></div>`; hint = `<div class="hint ask">${c.length} clubes com esse nome no cadastro</div>`; }
-  else { sel = `<div class="select empty">Não cadastrado: criar "${nome}"<span class="caret">▾</span></div>`; hint = `<div class="hint">Cria o clube com o escudo e as cores do FutNews, se ele existir lá</div>`; }
-  return `<tr><td><div class="game-name">${nome}<small>${uso}</small></div></td><td class="arrow">→</td><td>${sel}${hint}</td></tr>`;
+// ---------------------------------------------------------------- clubes e competições
+const clubSel = (nome) => {
+  const c = rankTeams(nome);
+  if (c.length === 1) return `<div class="select ok">${KIT.crest(c[0])}${c[0].nome}<span class="caret">▾</span></div>`;
+  if (c.length > 1) return `<div class="select ask">Escolha: ${c.map((x) => x.nome).join(' ou ')}<span class="caret">▾</span></div>`;
+  return `<div class="select empty">Não cadastrado: criar "${nome}" com escudo do FutNews<span class="caret">▾</span></div>`;
 };
-const compRow = (nome) => {
-  const c = compMatch(nome);
-  return `<tr><td><div class="game-name">${nome}</div></td><td class="arrow">→</td><td>${c ? `<div class="select ok">${KIT.compLogo(c, 18)}${c.nome}<span class="caret">▾</span></div>` : `<div class="select empty">Fora do ranking (só a passagem conta)<span class="caret">▾</span></div>`}</td></tr>`;
-};
+const champClubs = T.campeoes.filter((x) => rankComp(K[x.competicao].nome)).map((x) => C[x.campeao].nome);
+const clubNames = [...new Set([...parts.map((p) => p.clube), ...champClubs])];
+const compNames = [...new Set(T.campeoes.filter((x) => rankComp(K[x.competicao].nome)).map((x) => K[x.competicao].nome).concat(parts.map((p) => p.club.liga != null ? K[p.club.liga].nome : null).filter(Boolean)))];
 document.getElementById('nomes').innerHTML = `
-  <div class="panel-head"><h3>Clubes e competições</h3><span class="more">só os que o ranking usa</span></div>
-  <div class="sec-title">Clubes <span class="count">${todosClubes.length}</span></div>
-  <table class="table map"><colgroup><col style="width:160px"><col style="width:28px"><col></colgroup><tbody>${todosClubes.map(clubRow).join('')}</tbody></table>
-  <div class="sec-title">Competições <span class="count">${comps.length}</span></div>
-  <table class="table map"><colgroup><col style="width:160px"><col style="width:28px"><col></colgroup><tbody>${comps.map(compRow).join('')}</tbody></table>
-  <div class="check"><i>✓</i>Lembrar estas ligações nas próximas importações</div>`;
+  <div class="panel-head"><h3>Clubes e competições: nome no jogo → cadastro do ranking</h3><span class="more">ligados uma vez, guardados</span></div>
+  <div class="sec-title">Clubes <span class="count">${clubNames.length}</span></div>
+  <table class="table map"><colgroup><col style="width:170px"><col style="width:28px"><col></colgroup><tbody>${clubNames.map((n) => `<tr><td><div class="game-name">${n}</div></td><td class="arrow">→</td><td>${clubSel(n)}</td></tr>`).join('')}</tbody></table>
+  <div class="sec-title">Competições <span class="count">${compNames.length}</span></div>
+  <table class="table map"><colgroup><col style="width:170px"><col style="width:28px"><col></colgroup><tbody>${compNames.map((n) => { const c = rankComp(n); return `<tr><td><div class="game-name">${n}</div></td><td class="arrow">→</td><td>${c ? `<div class="select ok">${KIT.compLogo(c, 18)}${c.nome}<span class="caret">▾</span></div>` : '<div class="select empty">Fora do ranking<span class="caret">▾</span></div>'}</td></tr>`; }).join('')}</tbody></table>`;
 
-// ---------------------------------------------------------------- 4. conferir e gravar
+// ---------------------------------------------------------------- confrontos diretos
+const pares = {};
+for (const [data, comp, h, a, gh, ga, ph, pa] of T.jogos) {
+  const A = byClub[h], B = byClub[a];
+  if (!A || !B) continue;
+  const [x, y] = A.dono < B.dono ? [A, B] : [B, A];
+  const k = x.dono + '|' + y.dono;
+  const p = pares[k] || (pares[k] = { x, y, j: 0, vx: 0, e: 0, vy: 0, gx: 0, gy: 0, jogos: [] });
+  const gxx = A === x ? gh : ga, gyy = A === x ? ga : gh;
+  p.j++; p.gx += gxx; p.gy += gyy;
+  if (gxx > gyy) p.vx++; else if (gxx < gyy) p.vy++; else p.e++;
+  p.jogos.push(`${br(data).slice(0, 5)} ${K[comp].nome.replace('Brasileirão - ', '')}`);
+}
+const lista = Object.values(pares).sort((a, b) => b.j - a.j || (b.gx + b.gy) - (a.gx + a.gy));
+const total = lista.reduce((s, p) => s + p.j, 0);
+document.getElementById('h2h').innerHTML = `
+  <div class="panel-head"><h3>Confrontos diretos em ${T.ano}</h3><span class="more">${total} jogos · ${lista.length} duelos</span></div>
+  <table class="h2h"><tbody>${lista.slice(0, 12).map((p) => `
+    <tr><td><div class="pairname">${p.x.dono}<small>${p.x.clube}</small></div></td>
+      <td class="score"><span class="${p.vx > p.vy ? 'w' : p.vx < p.vy ? 'l' : ''}">${p.vx}</span> · ${p.e} · <span class="${p.vy > p.vx ? 'w' : p.vy < p.vx ? 'l' : ''}">${p.vy}</span><div class="games">${p.gx}–${p.gy} em ${p.j} jogo${p.j > 1 ? 's' : ''}</div></td>
+      <td style="text-align:right"><div class="pairname">${p.y.dono}<small>${p.y.clube}</small></div></td></tr>`).join('')}
+  </tbody></table>
+  <div class="foot-note">Vitórias · empates · vitórias, somando todas as competições. Na ficha de cada técnico vira a seção <b>Confrontos diretos</b>, com o retrospecto de todas as temporadas importadas e cada jogo (data, competição, placar, pênaltis).</div>`;
+
+// ---------------------------------------------------------------- o que vai ser gravado
 const season = D.seasons.find((s) => s.ano === T.ano);
 const line = (op, txt, r = '') => `<div class="wline"><span class="op ${op}">${op === 'add' ? '+' : op === 'upd' ? '↻' : '–'}</span><span>${txt}</span><span class="r">${r}</span></div>`;
-const passLines = T.tecnicos.flatMap((t) => t.passagens.map((p) => {
-  const c = clubCandidates(p.clube);
-  return line('add', `${gustavo.nome} · ${c.length === 1 ? c[0].nome : p.clube}`, `${T.ano}: ${p.jogos} J, ${p.vitorias}V ${p.empates}E ${p.derrotas}D, ${p.golsMarcados}–${p.golsSofridos}`);
-}));
-const teamTitleLines = campeoesRanking.map((c) => {
-  const cand = clubCandidates(c.campeao);
-  const comp = compMatch(c.competicao);
-  return cand.length === 1 ? line('add', `${cand[0].nome}`, comp.nome) : line('skip', `${c.campeao}`, `${comp.nome} · ${cand.length ? 'escolher o clube' : 'clube fora do cadastro'}`);
-});
-const coachTitles = T.tecnicos.flatMap((t) => t.titulos.filter((x) => compMatch(x.competicao)));
-const rebaix = T.tecnicos.flatMap((t) => t.passagens.filter((p) => p.ligas.some((l) => l.situacao === 'Rebaixado')));
+const novos = parts.filter((p) => !p.coach);
+const tTit = parts.flatMap((p) => titulosDe(p.ci).map((c) => line('add', p.dono, c.nome)));
+const reb = parts.filter((p) => p.club.situacao === 'Rebaixado');
+const teamT = T.campeoes.filter((x) => rankComp(K[x.competicao].nome));
 document.getElementById('gravar').innerHTML = `
   <div class="panel-head"><h3>O que vai ser gravado</h3></div>
   <div class="sec-title">Temporada</div>
   ${season ? line('upd', `Temporada ${T.ano}`, 'já existe') : line('add', `Temporada ${T.ano}`, 'nova')}
-  <div class="sec-title">Passagens de técnicos <span class="count">${passLines.length}</span></div>
-  ${passLines.join('')}
-  <div class="sec-title">Títulos de técnicos <span class="count">${coachTitles.length}</span></div>
-  ${coachTitles.length ? '' : '<div class="wline none">Nenhum técnico humano ganhou competição do ranking em ' + T.ano + ' (até agora)</div>'}
-  <div class="sec-title">Títulos de clubes <span class="count">${teamTitleLines.length}</span></div>
-  ${teamTitleLines.join('')}
-  <div class="sec-title">Rebaixamentos de técnicos <span class="count">${rebaix.length}</span></div>
-  ${rebaix.length ? '' : '<div class="wline none">Nenhum</div>'}
-  <div class="sec-title">Confrontos diretos <span class="count">${T.confrontos.length}</span></div>
-  ${T.confrontos.length ? '' : '<div class="wline none">Nenhum jogo entre dois técnicos humanos neste save</div>'}
+  <div class="sec-title">Técnicos novos <span class="count">${novos.length}</span></div>
+  ${novos.map((p) => line('add', p.dono, 'vem do FutNews')).join('') || '<div class="wline none">Nenhum</div>'}
+  <div class="sec-title">Passagens (${T.ano}) <span class="count">${parts.length}</span></div>
+  <div class="wline none">${parts.length} técnicos · ${KIT.fmt(parts.reduce((s, p) => s + stats(p.ci).j, 0))} jogos somados</div>
+  <div class="sec-title">Títulos de técnicos <span class="count">${tTit.length}</span></div>
+  ${tTit.join('') || '<div class="wline none">Nenhum participante campeão de competição do ranking (até agora)</div>'}
+  <div class="sec-title">Títulos de clubes <span class="count">${teamT.length}</span></div>
+  ${teamT.map((x) => line(rankTeams(C[x.campeao].nome).length === 1 ? 'add' : 'skip', C[x.campeao].nome, rankComp(K[x.competicao].nome).nome)).join('')}
+  <div class="sec-title">Rebaixamentos <span class="count">${reb.length}</span></div>
+  ${reb.map((p) => line('add', p.dono, p.clube)).join('') || '<div class="wline none">Nenhum participante rebaixado</div>'}
+  <div class="sec-title">Confrontos diretos <span class="count">${total}</span></div>
+  <div class="wline none">${total} jogos entre participantes</div>
   <div class="save-bar"><span class="btn primary">Gravar no ranking</span><span class="muted">Importar de novo a mesma temporada substitui, não duplica.</span></div>`;
-
-// ---------------------------------------------------------------- FutNews (item 3)
-document.getElementById('futnews').innerHTML = `
-  <div class="panel-head"><h3>Cadastros do FutNews</h3></div>
-  <div class="note">Puxa do FutNews os <b>técnicos</b> (usuários) e os <b>clubes</b> (nome, escudo e cores) que ainda não existem no ranking. Mostra a lista antes de criar; nada é apagado.</div>
-  <div class="save-bar"><span class="btn">Buscar no FutNews</span><span class="muted">Usado também para sugerir o técnico de cada clube.</span></div>`;
-
-// ---------------------------------------------------------------- confrontos diretos (ficha do técnico)
-document.getElementById('h2h').innerHTML = `
-  <div class="panel-head"><h3>Confrontos diretos · ficha do técnico</h3></div>
-  <table class="table"><thead><tr><th>Adversário</th><th class="num">J</th><th class="num">V-E-D</th><th class="num">Gols</th><th class="num">Últ.</th></tr></thead></table>
-  <div class="empty-h2h">Nova seção na ficha de cada técnico: retrospecto contra cada outro técnico humano, somando todas as temporadas importadas. Cada jogo guarda data, competição, clubes, placar e pênaltis.<br><br><b>Este save tem só um técnico humano</b>, então não há confronto para mostrar aqui.</div>`;
 </script>
 </body></html>
