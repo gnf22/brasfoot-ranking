@@ -1,0 +1,305 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confrontos diretos</title><link rel="stylesheet" href="base.css">
+<style>
+/* Protótipo: confronto entre dois técnicos, escolhidos um de cada lado, tudo centralizado. */
+.h2h { width: 100%; max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+/* ---------- Placar do confronto ---------- */
+.vs { background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--radius); overflow: hidden; }
+.vs-band { height: 4px; display: grid; grid-template-columns: 1fr 1fr; }
+.vs-main > *, .g > *, .cols > * { min-width: 0; }
+.h2h { min-width: 0; }
+.vs-main { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 20px; padding: 22px 24px 18px; }
+.side { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.side.b { flex-direction: row-reverse; text-align: right; }
+.av { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; font: 600 26px var(--num); background: #1e2531; border: 3px solid; flex: none; }
+.side .nm { min-width: 0; }
+.pickw { position: relative; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; max-width: 100%; }
+.side.b .pickw { flex-direction: row-reverse; }
+.pname { font: 600 24px/1.1 var(--num); letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caret { display: grid; place-items: center; width: 20px; height: 20px; flex: none; color: var(--text-3); border: 1px solid var(--line); border-radius: 3px; }
+.pickw:hover .caret { color: var(--text); border-color: var(--text-3); }
+.pickw .pick { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.pick-old { appearance: none; background: transparent; border: 0; color: var(--text); font: 600 24px/1.1 var(--num); letter-spacing: .2px; cursor: pointer; padding: 2px 22px 2px 0; max-width: 100%;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: right 6px top 55%, right 1px top 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+.side.b .pick-old { padding: 2px 0 2px 22px; text-align: right; background-position: left 1px top 55%, left 6px top 55%; direction: rtl; }
+.pick:hover { color: #fff; } .pick option { background: var(--panel); color: var(--text); direction: ltr; }
+.side .club { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--text-2); font-size: 12px; }
+.side.b .club { justify-content: flex-end; }
+.side .club .crest { width: 18px; height: 18px; }
+.side .club .crest-ph { width: 18px; height: 18px; font-size: 7px; }
+
+.score { text-align: center; min-width: 260px; }
+.score .big { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: end; gap: 10px; }
+.score .big div { display: flex; flex-direction: column; align-items: center; }
+.score .big b { font: 600 46px/1 var(--num); font-variant-numeric: tabular-nums; }
+.score .big span { font: 600 10px var(--sans); letter-spacing: 1px; text-transform: uppercase; color: var(--text-3); margin-top: 4px; }
+.score .big i { font: 400 26px/1 var(--num); color: var(--line); padding-bottom: 18px; font-style: normal; }
+.score .big .e b { color: var(--text-2); font-size: 34px; }
+.score .split { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 12px; background: var(--line); }
+.score .split i { display: block; }
+.score .sub { margin-top: 9px; font: 500 12px var(--num); color: var(--text-3); letter-spacing: .3px; }
+.score .sub b { color: var(--text); font-weight: 600; }
+.swap { margin-top: 10px; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 1px solid var(--line); border-radius: 3px; background: none; color: var(--text-3); font: 600 11px var(--sans); cursor: pointer; }
+.swap:hover { color: var(--text); border-color: var(--text-3); }
+
+/* faixa de números lado a lado, como estatística de jogo */
+.duel { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; border-top: 1px solid var(--line-soft); background: var(--panel-2); }
+.duel > div { padding: 10px 12px 11px; text-align: center; border-right: 1px solid var(--line-soft); }
+.duel > div:last-child { border-right: 0; }
+.duel .row { display: flex; justify-content: space-between; align-items: baseline; font: 600 16px var(--num); margin-top: 3px; }
+.duel .row .w { color: var(--accent); }
+.duel .row small { font: 400 11px var(--sans); color: var(--text-3); }
+.duel .mini { display: flex; height: 3px; margin-top: 6px; gap: 2px; }
+.duel .mini i { display: block; height: 100%; border-radius: 1px; }
+
+/* ---------- escolha rápida do adversário ---------- */
+.opps { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: thin; }
+.opp { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 6px; border: 1px solid var(--line-soft); border-radius: 20px; background: var(--panel); cursor: pointer; color: var(--text-2); font: 600 12px var(--sans); }
+.opp:hover { border-color: var(--line); color: var(--text); }
+.opp.on { border-color: var(--accent); background: var(--accent-bg); color: var(--text); }
+.opp .ini { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 11px var(--num); background: #1e2531; border: 2px solid; }
+.opp .rec { font: 500 11px var(--num); color: var(--text-3); }
+.opp .rec .w { color: var(--accent); } .opp .rec .l { color: var(--red); }
+.opps-lab { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+
+/* ---------- jogos ---------- */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.yr { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 14px; background: var(--bg); border-bottom: 1px solid var(--line-soft); font: 600 10.5px var(--sans); letter-spacing: 1px; color: var(--text-3); text-transform: uppercase; }
+.yr b { font: 600 13px var(--num); color: var(--text); letter-spacing: .3px; }
+.yr .rec { margin-left: auto; font: 500 11.5px var(--num); letter-spacing: 0; text-transform: none; }
+.g { display: grid; grid-template-columns: 74px 1fr 92px 1fr 150px; align-items: center; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); }
+.g:hover { background: var(--row-hover); }
+.g .d { font: 500 11.5px var(--num); color: var(--text-3); }
+.g .t { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text-2); min-width: 0; }
+.g .t span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g .t.h { justify-content: flex-end; text-align: right; }
+.g .t.win { color: var(--text); font-weight: 600; }
+.g .t .who { display: block; font: 500 10.5px var(--sans); color: var(--text-3); }
+.g .s { justify-self: center; display: flex; align-items: center; justify-content: center; gap: 0; min-width: 64px; height: 26px; border-radius: 3px; font: 600 15px var(--num); background: #10141b; border: 1px solid var(--line-soft); font-variant-numeric: tabular-nums; }
+.g .s small { display: block; font: 500 9.5px var(--num); color: var(--text-3); text-align: center; margin-top: 2px; }
+.g .sw { display: flex; flex-direction: column; align-items: center; }
+.g .c { text-align: right; font-size: 11.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* faixa colorida = quem venceu (cor do técnico vencedor) */
+.g { position: relative; }
+.g::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--res, transparent); }
+
+.side-panels { display: flex; flex-direction: column; gap: 16px; }
+.mt td { height: 32px; }
+.mt .a { color: var(--accent); } .mt .bb { color: var(--red); }
+.hl { display: grid; grid-template-columns: 1fr; }
+.hl > div { padding: 10px 14px; border-bottom: 1px solid var(--line-soft); }
+.hl > div:last-child { border-bottom: 0; }
+.hl .v { margin-top: 3px; font: 600 14px var(--num); display: flex; align-items: center; gap: 8px; }
+.hl .v small { font: 400 11.5px var(--sans); color: var(--text-3); }
+.form { display: flex; gap: 3px; margin-top: 5px; }
+.form i { width: 18px; height: 18px; border-radius: 2px; display: grid; place-items: center; font: 600 10px var(--num); font-style: normal; color: #0b0e13; }
+
+.empty { padding: 40px 20px; text-align: center; color: var(--text-3); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+
+@media (max-width: 900px) {
+  .vs-main { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; padding: 16px 14px; }
+  .side .nm { width: 100%; } .pickw { justify-content: center; width: 100%; } .side .club span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .score { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .side { flex-direction: column; text-align: center; gap: 8px; }
+  .side.b { flex-direction: column; text-align: center; }
+  .side .club, .side.b .club { justify-content: center; }
+  .av { width: 56px; height: 56px; font-size: 20px; }
+  .pname { font-size: 17px; } .side.b .pickw { flex-direction: row; }
+  .score .big b { font-size: 38px; }
+  .duel { grid-template-columns: 1fr 1fr; } .duel > div:nth-child(2n) { border-right: 0; } .duel > div { border-bottom: 1px solid var(--line-soft); }
+  .cols { grid-template-columns: minmax(0,1fr); }
+  .score .big { gap: 4px; } .opps-lab .muted { display: none; }
+  .panel-head h3 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .panel-head .more { display: none; }
+  .g { grid-template-columns: minmax(0,1fr) 70px minmax(0,1fr); grid-template-rows: auto auto; height: auto; padding: 8px 10px; row-gap: 4px; }
+  .g .d { grid-column: 1 / 2; grid-row: 1; }
+  .g .c { grid-column: 2 / 4; grid-row: 1; }
+  .g .t.h { grid-row: 2; grid-column: 1; } .g .sw { grid-row: 2; grid-column: 2; } .g .t.a { grid-row: 2; grid-column: 3; }
+}
+</style></head><body>
+<template id="page">
+  <div class="page-head">
+    <div><h1>Confrontos diretos</h1><p>Escolha os dois técnicos: os jogos entre eles aparecem no centro, do mais recente ao mais antigo.</p></div>
+  </div>
+  <div class="tabs"><a class="tab">Visão geral</a><a class="tab">Carreira</a><a class="tab">Títulos</a><a class="tab">Seleções</a><a class="tab active">Confrontos diretos</a></div>
+  <div class="h2h" id="h2h"></div>
+</template>
+<script src="data/dados.js"></script><script src="kit.js"></script><script src="data/h2h.js"></script>
+<script>
+const { shell, crest, rate, wdl, initials } = KIT;
+const H = window.H2H;
+const COACH = Object.fromEntries(H.coaches.map((c) => [c.id, c]));
+const TEAM = Object.fromEntries(H.teams.map((t) => [t.id, { ...t, curto: t.nome }]));
+KIT.TEAM && Object.assign(KIT.TEAM, TEAM); // para o fallback de escudo do kit
+const br = (iso) => iso.split('-').reverse().join('/');
+const pct = (v, e, j) => (j ? ((v * 3 + e) / (j * 3)) * 100 : 0);
+
+// todos os jogos entre técnicos do ranking, achatados
+const JOGOS = H.confrontos.flatMap((t) => t.jogos.map((g) => ({ ...g, ano: t.ano })));
+// cor de cada técnico = cor do clube em que mais jogou
+const corDe = {};
+{
+  const cont = {};
+  for (const g of JOGOS) for (const [c, t] of [[g.a, g.ta], [g.b, g.tb]]) { const k = c + '|' + t; cont[k] = (cont[k] || 0) + 1; }
+  for (const [k, n] of Object.entries(cont).sort((x, y) => y[1] - x[1])) {
+    const [c, t] = k.split('|');
+    if (!corDe[c] && TEAM[t] && TEAM[t].tipo !== 'Selecao') corDe[c] = TEAM[t].c1 && TEAM[t].c1 !== '#000000' ? TEAM[t].c1 : (TEAM[t].c2 && TEAM[t].c2 !== '#ffffff' ? TEAM[t].c2 : '#8a95a5');
+  }
+}
+const cor = (c) => corDe[c] || '#8a95a5';
+// clube do último jogo do técnico
+const ultimoClube = (c) => { const g = [...JOGOS].filter((x) => x.a === c || x.b === c).sort((x, y) => y.data.localeCompare(x.data))[0]; return g ? (g.a === c ? g.ta : g.tb) : null; };
+
+/** jogos de A contra B, vistos do lado de A */
+function entre(A, B) {
+  return JOGOS.filter((g) => (g.a === A && g.b === B) || (g.a === B && g.b === A)).map((g) => {
+    const aCasa = g.a === A;
+    return { ...g, ga_: aCasa ? g.ga : g.gb, gb_: aCasa ? g.gb : g.ga, pa_: aCasa ? g.pa : g.pb, pb_: aCasa ? g.pb : g.pa, aCasa };
+  }).sort((x, y) => y.data.localeCompare(x.data));
+}
+const res = (j) => (j.ga_ > j.gb_ ? 'A' : j.ga_ < j.gb_ ? 'B' : 'E');
+function resumo(js) {
+  const r = { j: js.length, a: 0, e: 0, b: 0, gA: 0, gB: 0 };
+  for (const j of js) { r.gA += j.ga_; r.gB += j.gb_; const x = res(j); if (x === 'A') r.a++; else if (x === 'B') r.b++; else r.e++; }
+  return r;
+}
+function adversarios(A) {
+  const m = {};
+  for (const g of JOGOS) { if (g.a !== A && g.b !== A) continue; const o = g.a === A ? g.b : g.a; (m[o] ||= []); }
+  return Object.keys(m).map((o) => ({ o, r: resumo(entre(A, o)) })).sort((x, y) => y.r.j - x.r.j || (y.r.a - y.r.b) - (x.r.a - x.r.b));
+}
+
+// estado inicial: ?a=&b= ou o técnico com mais jogos contra o adversário mais frequente
+const q = new URLSearchParams(location.search);
+const jogosPor = (c) => JOGOS.filter((g) => g.a === c || g.b === c).length;
+let A = q.get('a') && COACH[q.get('a')] ? q.get('a') : [...H.coaches].sort((x, y) => jogosPor(y.id) - jogosPor(x.id))[0].id;
+let B = q.get('b') && COACH[q.get('b')] ? q.get('b') : (adversarios(A)[0] || {}).o;
+
+shell({ active: 'coaches', crumbs: ['Técnicos', 'Confrontos diretos'] });
+{ const chip = document.querySelector('.topbar .season .chip'); if (chip) chip.textContent = Math.max(...H.confrontos.map((t) => t.ano)); }
+const root = document.getElementById('h2h');
+
+function opts(sel, outro) {
+  return [...H.coaches].sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'))
+    .map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''} ${c.id === outro ? 'disabled' : ''}>${c.nome}${jogosPor(c.id) ? '' : ' (sem jogos)'}</option>`).join('');
+}
+function lado(c, outro, k) {
+  const t = TEAM[ultimoClube(c)];
+  return `<div class="side ${k}">
+    <div class="av" style="border-color:${cor(c)}">${initials(COACH[c].nome)}</div>
+    <div class="nm"><label class="pickw"><span class="pname">${COACH[c].nome}</span><span class="caret"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span><select class="pick" data-k="${k}" title="Trocar técnico">${opts(c, outro)}</select></label>
+      <div class="club">${t ? crest(t) + `<span>${t.nome}</span>` : '<span>—</span>'}</div></div>
+  </div>`;
+}
+function linhaDuel(lab, a, b, fmtA = a, fmtB = b, maiorMelhor = true) {
+  const tot = (a + b) || 1, wa = maiorMelhor ? a > b : a < b, wb = maiorMelhor ? b > a : b < a;
+  return `<div><div class="label">${lab}</div><div class="row"><span class="${wa ? 'w' : ''}">${fmtA}</span><span class="${wb ? 'w' : ''}">${fmtB}</span></div>
+    <div class="mini"><i style="flex:${a / tot};background:${cor(A)}"></i><i style="flex:${b / tot};background:${cor(B)}"></i></div></div>`;
+}
+const n1 = (x) => x.toFixed(1).replace('.', ',');
+
+function render() {
+  history.replaceState(null, '', `?a=${A}${B ? '&b=' + B : ''}`);
+  const js = B ? entre(A, B) : [];
+  const r = resumo(js);
+  const opp = adversarios(A);
+  const ca = cor(A), cb = cor(B);
+
+  const maior = (lado) => js.filter((j) => res(j) === lado).sort((x, y) => Math.abs(y.ga_ - y.gb_) - Math.abs(x.ga_ - x.gb_) || (y.ga_ + y.gb_) - (x.ga_ + x.gb_))[0];
+  const mA = maior('A'), mB = maior('B');
+  const ultimos = js.slice(0, 8);
+  // sequência atual
+  let seq = 0, seqLado = js.length ? res(js[0]) : null;
+  for (const j of js) { if (res(j) === seqLado) seq++; else break; }
+
+  // por competição
+  const porComp = {};
+  for (const j of js) { const k = j.competicao; const x = (porComp[k] ||= { k, j: 0, a: 0, e: 0, b: 0 }); x.j++; x[res(j) === 'A' ? 'a' : res(j) === 'B' ? 'b' : 'e']++; }
+
+  // agrupado por ano
+  const anos = [...new Set(js.map((j) => j.ano))].sort((x, y) => y - x);
+
+  const nomeA = COACH[A].nome, nomeB = B ? COACH[B].nome : '';
+  const jogo = (j) => {
+    // mandante à esquerda, como numa súmula; o nome do técnico fica embaixo do clube
+    // no registro gravado, a/ta/ca/ga é sempre o mandante
+    const h = { t: j.ta, n: j.ca, c: j.a, g: j.ga, p: j.pa };
+    const v = { t: j.tb, n: j.cb, c: j.b, g: j.gb, p: j.pb };
+    const x = res(j), venc = x === 'A' ? A : x === 'B' ? B : null;
+    const pen = h.p != null && v.p != null;
+    return `<div class="g" style="--res:${venc ? cor(venc) : 'transparent'}">
+      <span class="d">${br(j.data)}</span>
+      <span class="t h ${venc === h.c ? 'win' : ''}"><span>${h.n}<span class="who">${COACH[h.c].nome}</span></span>${crest(TEAM[h.t])}</span>
+      <span class="sw"><span class="s">${h.g}<span style="color:var(--text-3);margin:0 5px">–</span>${v.g}</span>${pen ? `<small>${h.p}–${v.p} pên.</small>` : ''}</span>
+      <span class="t a ${venc === v.c ? 'win' : ''}">${crest(TEAM[v.t])}<span>${v.n}<span class="who">${COACH[v.c].nome}</span></span></span>
+      <span class="c">${j.competicao}</span>
+    </div>`;
+  };
+
+  root.innerHTML = `
+  <div class="vs">
+    <div class="vs-band"><i style="background:${ca}"></i><i style="background:${cb}"></i></div>
+    <div class="vs-main">
+      ${lado(A, B, 'a')}
+      <div class="score">
+        <div class="big">
+          <div><b style="color:${r.a > r.b ? 'var(--accent)' : 'var(--text)'}">${r.a}</b><span>Vitórias</span></div><i>·</i>
+          <div class="e"><b>${r.e}</b><span>Empates</span></div><i>·</i>
+          <div><b style="color:${r.b > r.a ? 'var(--accent)' : 'var(--text)'}">${r.b}</b><span>Vitórias</span></div>
+        </div>
+        <div class="split">${r.j ? `<i style="flex:${r.a};background:${ca}"></i><i style="flex:${r.e};background:#4a5462"></i><i style="flex:${r.b};background:${cb}"></i>` : ''}</div>
+        <div class="sub"><b>${r.j}</b> jogos · gols <b>${r.gA}–${r.gB}</b>${anos.length ? ` · ${anos.length > 1 ? anos[anos.length - 1] + '–' + anos[0] : anos[0]}` : ''}</div>
+        <button class="swap" id="swap">⇄ Inverter lados</button>
+      </div>
+      ${B ? lado(B, A, 'b') : '<div></div>'}
+    </div>
+    ${r.j ? `<div class="duel">
+      ${linhaDuel('Aproveitamento', pct(r.a, r.e, r.j), pct(r.b, r.e, r.j), n1(pct(r.a, r.e, r.j)) + '%', n1(pct(r.b, r.e, r.j)) + '%')}
+      ${linhaDuel('Gols marcados', r.gA, r.gB)}
+      ${linhaDuel('Média de gols', r.gA / r.j, r.gB / r.j, n1(r.gA / r.j), n1(r.gB / r.j))}
+      ${linhaDuel('Jogos sem sofrer gol', js.filter((j) => j.gb_ === 0).length, js.filter((j) => j.ga_ === 0).length)}
+      ${linhaDuel('Vitórias por 2+ gols', js.filter((j) => j.ga_ - j.gb_ >= 2).length, js.filter((j) => j.gb_ - j.ga_ >= 2).length)}
+    </div>` : ''}
+  </div>
+
+  <div>
+    <div class="opps-lab"><span class="label">Adversários de ${nomeA}</span><span class="muted" style="font-size:11.5px">${opp.length} técnicos · clique para trocar o lado direito</span></div>
+    <div class="opps">${opp.map(({ o, r: x }) => `<button class="opp ${o === B ? 'on' : ''}" data-o="${o}"><span class="ini" style="border-color:${cor(o)}">${initials(COACH[o].nome)}</span>${COACH[o].nome}
+      <span class="rec"><span class="w">${x.a}</span>-${x.e}-<span class="l">${x.b}</span></span></button>`).join('')}</div>
+  </div>
+
+  ${r.j ? `<div class="cols">
+    <div class="panel">
+      <div class="panel-head"><h3>Jogos entre ${nomeA} e ${nomeB}</h3><span class="more">${r.j} jogos · mandante à esquerda</span></div>
+      ${anos.map((y) => { const ys = js.filter((j) => j.ano === y), yr = resumo(ys);
+        return `<div class="yr"><b>${y}</b> ${ys.length} jogos<span class="rec">${wdl(yr.a, yr.e, yr.b)}</span></div>` + ys.map(jogo).join(''); }).join('')}
+    </div>
+    <div class="side-panels">
+      <div class="panel">
+        <div class="panel-head"><h3>Destaques</h3></div>
+        <div class="hl">
+          <div><div class="label">Últimos ${ultimos.length} jogos · ${nomeA.split(' ')[0]}</div>
+            <div class="form">${ultimos.map((j) => { const x = res(j); return `<i title="${br(j.data)} · ${j.ga_}–${j.gb_}" style="background:${x === 'A' ? 'var(--accent)' : x === 'B' ? 'var(--red)' : '#8a95a5'}">${x === 'A' ? 'V' : x === 'B' ? 'D' : 'E'}</i>`; }).join('')}</div></div>
+          <div><div class="label">Sequência atual</div><div class="v">${seqLado === 'E' ? `${seq} empate${seq > 1 ? 's' : ''} seguido${seq > 1 ? 's' : ''}` : `<span class="dot" style="background:${seqLado === 'A' ? ca : cb}"></span>${seq} vitória${seq > 1 ? 's' : ''} de ${COACH[seqLado === 'A' ? A : B].nome.split(' ')[0]}`}</div></div>
+          ${mA ? `<div><div class="label">Maior vitória · ${nomeA.split(' ')[0]}</div><div class="v">${mA.ga_}–${mA.gb_} <small>${br(mA.data)} · ${mA.competicao}</small></div></div>` : ''}
+          ${mB ? `<div><div class="label">Maior vitória · ${nomeB.split(' ')[0]}</div><div class="v">${mB.gb_}–${mB.ga_} <small>${br(mB.data)} · ${mB.competicao}</small></div></div>` : ''}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>Por competição</h3></div>
+        <table class="table mt"><thead><tr><th>Competição</th><th class="num">J</th><th class="num" title="${nomeA}">${initials(nomeA)}</th><th class="num">E</th><th class="num" title="${nomeB}">${initials(nomeB)}</th></tr></thead>
+        <tbody>${Object.values(porComp).sort((x, y) => y.j - x.j).map((x) => `<tr><td>${x.k}</td><td class="num">${x.j}</td><td class="num a">${x.a}</td><td class="num">${x.e}</td><td class="num bb">${x.b}</td></tr>`).join('')}</tbody></table>
+      </div>
+    </div>
+  </div>` : `<div class="panel"><div class="empty">${B ? `${nomeA} e ${nomeB} ainda não se enfrentaram.` : 'Escolha o adversário.'}</div></div>`}`;
+
+  root.querySelectorAll('.pick').forEach((s) => s.onchange = () => { if (s.dataset.k === 'a') { A = s.value; if (A === B) B = (adversarios(A)[0] || {}).o; } else B = s.value; render(); });
+  root.querySelectorAll('.opp').forEach((b) => b.onclick = () => { B = b.dataset.o; render(); });
+  const sw = root.querySelector('#swap'); if (sw) sw.onclick = () => { if (B) { [A, B] = [B, A]; render(); } };
+}
+render();
+</script>
+</body></html>
