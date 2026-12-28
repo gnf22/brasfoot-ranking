@@ -255,14 +255,24 @@ export function Dashboard() {
       };
     }
 
-    // campeões da temporada ativa e da anterior
-    const champsOf = (sid: string) =>
-      [
-        ...d.coachTitles.filter((t) => t.seasonId === sid).map((t) => ({ id: t.id, teamId: t.teamId, competitionId: t.competitionId, coachId: t.coachId as string | null })),
-        ...d.teamTitles.filter((t) => t.seasonId === sid).map((t) => ({ id: t.id, teamId: t.teamId, competitionId: t.competitionId, coachId: null as string | null })),
-      ].sort((a, b) => (d.weightByComp[b.competitionId] || 0) - (d.weightByComp[a.competitionId] || 0));
-    const act = d.activeSeason;
-    const prev = act ? d.seasons.filter((s) => s.anoInicio < act.anoInicio).sort((a, b) => b.anoInicio - a.anoInicio)[0] : undefined;
+    // campeões: um título por competição (o do clube leva o técnico, quando houver título de técnico igual)
+    const champsOf = (sid: string) => {
+      const ct = d.coachTitles.filter((t) => t.seasonId === sid);
+      const usados = new Set<string>();
+      const out = d.teamTitles.filter((t) => t.seasonId === sid).map((t) => {
+        const c = ct.find((x) => !usados.has(x.id) && x.competitionId === t.competitionId && x.teamId === t.teamId)
+          ?? ct.find((x) => !usados.has(x.id) && x.competitionId === t.competitionId);
+        if (c) usados.add(c.id);
+        return { id: t.id, teamId: t.teamId, competitionId: t.competitionId, coachId: (c?.coachId ?? null) as string | null };
+      });
+      for (const c of ct) if (!usados.has(c.id)) out.push({ id: c.id, teamId: c.teamId, competitionId: c.competitionId, coachId: c.coachId });
+      return out.sort((a, b) => (d.weightByComp[b.competitionId] || 0) - (d.weightByComp[a.competitionId] || 0));
+    };
+    // só a última temporada com títulos (a ativa, se já tiver algum)
+    const comTitulo = new Set([...d.teamTitles, ...d.coachTitles].map((t) => t.seasonId));
+    const act = d.activeSeason && comTitulo.has(d.activeSeason.id)
+      ? d.activeSeason
+      : [...d.seasons].filter((s) => comTitulo.has(s.id)).sort((a, b) => b.anoInicio - a.anoInicio)[0] ?? d.activeSeason;
 
     const relegations = [...d.relegations].sort((a, b) => (d.seasonById[b.seasonId]?.anoInicio ?? 0) - (d.seasonById[a.seasonId]?.anoInicio ?? 0));
 
@@ -279,7 +289,6 @@ export function Dashboard() {
       leader,
       chase: R.slice(1, 10),
       act, champs: act ? champsOf(act.id) : [],
-      prev, prevChamps: prev ? champsOf(prev.id) : [],
       boards: buildBoards(d),
       relegations,
     };
@@ -439,15 +448,6 @@ export function Dashboard() {
             </div>
             <div>
               {view.champs.length ? view.champs.map((t) => champRow(t)) : <div className="fm-panel-body fm-muted">Nenhum título registrado nesta temporada.</div>}
-              {view.prev && (
-                <>
-                  <div className="db-champ-sub">
-                    <Link to={`/seasons/${view.prev.id}`} className="fm-label">{view.prev.descricao || view.prev.anoInicio}</Link>
-                    <span className="fm-muted" style={{ marginLeft: 'auto', fontSize: 11 }}>{view.prevChamps.length} títulos</span>
-                  </div>
-                  {view.prevChamps.map((t) => champRow(t, true))}
-                </>
-              )}
             </div>
           </section>
         </div>
