@@ -150,8 +150,6 @@ const corDe = {};
   }
 }
 const cor = (c) => corDe[c] || '#8a95a5';
-// clube do último jogo do técnico
-const ultimoClube = (c) => { const g = [...JOGOS].filter((x) => x.a === c || x.b === c).sort((x, y) => y.data.localeCompare(x.data))[0]; return g ? (g.a === c ? g.ta : g.tb) : null; };
 
 /** jogos de A contra B, vistos do lado de A */
 function entre(A, B) {
@@ -187,11 +185,10 @@ function opts(sel, outro) {
     .map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''} ${c.id === outro ? 'disabled' : ''}>${c.nome}${jogosPor(c.id) ? '' : ' (sem jogos)'}</option>`).join('');
 }
 function lado(c, outro, k) {
-  const t = TEAM[ultimoClube(c)];
   return `<div class="side ${k}">
     <div class="av" style="border-color:${cor(c)}">${initials(COACH[c].nome)}</div>
     <div class="nm"><label class="pickw"><span class="pname">${COACH[c].nome}</span><span class="caret"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span><select class="pick" data-k="${k}" title="Trocar técnico">${opts(c, outro)}</select></label>
-      <div class="club">${t ? crest(t) + `<span>${t.nome}</span>` : '<span>—</span>'}</div></div>
+      <div class="club">${jogosPor(c)} jogos contra técnicos do ranking</div></div>
   </div>`;
 }
 function linhaDuel(lab, a, b, fmtA = a, fmtB = b, maiorMelhor = true) {
@@ -205,7 +202,6 @@ function render() {
   history.replaceState(null, '', `?a=${A}${B ? '&b=' + B : ''}`);
   const js = B ? entre(A, B) : [];
   const r = resumo(js);
-  const opp = adversarios(A);
   const ca = cor(A), cb = cor(B);
 
   const maior = (lado) => js.filter((j) => res(j) === lado).sort((x, y) => Math.abs(y.ga_ - y.gb_) - Math.abs(x.ga_ - x.gb_) || (y.ga_ + y.gb_) - (x.ga_ + x.gb_))[0];
@@ -265,12 +261,6 @@ function render() {
     </div>` : ''}
   </div>
 
-  <div>
-    <div class="opps-lab"><span class="label">Adversários de ${nomeA}</span><span class="muted" style="font-size:11.5px">${opp.length} técnicos · clique para trocar o lado direito</span></div>
-    <div class="opps">${opp.map(({ o, r: x }) => `<button class="opp ${o === B ? 'on' : ''}" data-o="${o}"><span class="ini" style="border-color:${cor(o)}">${initials(COACH[o].nome)}</span>${COACH[o].nome}
-      <span class="rec"><span class="w">${x.a}</span>-${x.e}-<span class="l">${x.b}</span></span></button>`).join('')}</div>
-  </div>
-
   ${r.j ? `<div class="cols">
     <div class="panel">
       <div class="panel-head"><h3>Jogos entre ${nomeA} e ${nomeB}</h3><span class="more">${r.j} jogos · mandante à esquerda</span></div>
@@ -297,7 +287,6 @@ function render() {
   </div>` : `<div class="panel"><div class="empty">${B ? `${nomeA} e ${nomeB} ainda não se enfrentaram.` : 'Escolha o adversário.'}</div></div>`}`;
 
   root.querySelectorAll('.pick').forEach((s) => s.onchange = () => { if (s.dataset.k === 'a') { A = s.value; if (A === B) B = (adversarios(A)[0] || {}).o; } else B = s.value; render(); });
-  root.querySelectorAll('.opp').forEach((b) => b.onclick = () => { B = b.dataset.o; render(); });
   const sw = root.querySelector('#swap'); if (sw) sw.onclick = () => { if (B) { [A, B] = [B, A]; render(); } };
 }
 render();
