@@ -36,6 +36,11 @@
 .imp-sit.champ { background: rgba(226,181,74,.14); color: var(--fm-gold); }
 .imp-dates { display: flex; align-items: center; gap: 4px; color: var(--fm-text-3); }
 .imp-dates .imp-in { width: 118px; }
+.imp-years { display: flex; align-items: center; gap: 6px; color: var(--fm-text-3); font: 600 12.5px var(--fm-sans); }
+.imp-years b { color: var(--fm-text); }
+.imp-cont { padding: 1px 6px; border-radius: 3px; background: rgba(60,207,110,.14); color: #3ccf6e; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.imp-mid { margin-left: 4px; padding: 1px 6px; border: 1px solid var(--fm-line); border-radius: 3px; background: none; color: var(--fm-text-3); font: 500 10.5px var(--fm-sans); cursor: pointer; }
+.imp-mid:hover { color: var(--fm-text); border-color: var(--fm-text-3); }
 
 .imp-in, .imp-sel { box-sizing: border-box; height: 28px; padding: 0 8px; border: 1px solid var(--fm-line); border-radius: 3px; background: #121720; color: var(--fm-text); font: 500 12.5px var(--fm-sans); color-scheme: dark; }
 .imp-in { display: block; margin-bottom: 3px; }

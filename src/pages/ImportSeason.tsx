@@ -327,11 +327,24 @@ export function ImportSeason() {
                           )}
                         </td>
                         <td>
-                          <div className="imp-dates">
-                            <input type="date" className="imp-in" value={p.desde ?? ''} title="Assumiu em (vazio = início do ano)" onChange={(e) => setP(p.key, { desde: e.target.value || undefined })} />
-                            <span>→</span>
-                            <input type="date" className="imp-in" value={p.ate ?? ''} title="Saiu em: jogos a partir deste dia ficam com o próximo (vazio = fim do ano)" onChange={(e) => setP(p.key, { ate: e.target.value || undefined })} />
-                          </div>
+                          {p.datas || p.desde || p.ate ? (
+                            <div className="imp-dates">
+                              <input type="date" className="imp-in" value={p.desde ?? ''} min={`${t.ano}-01-01`} max={`${t.ano}-12-31`} title="Assumiu em (vazio = início do ano)" onChange={(e) => setP(p.key, { desde: e.target.value || undefined })} />
+                              <span>→</span>
+                              <input type="date" className="imp-in" value={p.ate ?? ''} min={`${t.ano}-01-01`} max={`${t.ano}-12-31`} title="Saiu em: jogos a partir deste dia ficam com o próximo (vazio = fim do ano)" onChange={(e) => setP(p.key, { ate: e.target.value || undefined })} />
+                              <button type="button" className="imp-x" title="Voltar ao ano inteiro" onClick={() => setP(p.key, { datas: false, desde: undefined, ate: undefined })}><X size={14} /></button>
+                            </div>
+                          ) : (() => {
+                            const pp = plano?.passagens.find((x) => x.p.key === p.key);
+                            const ini = pp?.existente ? Math.min(pp.existente.anoInicio, t.ano) : t.ano;
+                            return (
+                              <div className="imp-years">
+                                <b>{ini}</b><span>→</span><b>{t.ano}</b>
+                                {ini < t.ano && <span className="imp-cont" title={`Continua a passagem que começou em ${ini}`}>continua</span>}
+                                <button type="button" className="imp-mid" title="Trocou de técnico no meio do ano: informar as datas" onClick={() => setP(p.key, { datas: true })}>datas</button>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td className="imp-liga">{lg ? <>{lg.nome.replace('Brasileirão - ', '')}: <b>{c.posicao}º</b>{c.situacao && <span className={`imp-sit ${SIT[c.situacao]}`}>{c.situacao}</span>}</> : '—'}</td>
                         <td className="fm-num">{n.j}</td>
@@ -353,7 +366,7 @@ export function ImportSeason() {
             </div>
             <div className="imp-foot">
               <button type="button" className="fm-btn" onClick={() => setPassagens((ps) => [...ps, { key: novaKey(), dono: '', coachId: '', clube: passagens[0]?.clube ?? 0 }])}><Plus size={14} />Adicionar passagem</button>
-              <span>O dono de cada clube vem do FutNews e os números saem dos jogos do arquivo, somando todas as competições. <b>Trocou de técnico no meio do ano?</b> Ponha a data de saída na passagem antiga e adicione a nova a partir do mesmo dia.</span>
+              <span>O dono de cada clube vem do FutNews e os números saem dos jogos do arquivo, somando todas as competições. O período é o ano inteiro; se o técnico já estava no clube no ano anterior, a passagem continua a de antes. <b>Trocou de técnico no meio do ano?</b> Clique em <b>datas</b>, ponha a data de saída na passagem antiga e adicione a nova a partir do mesmo dia.</span>
             </div>
           </Panel>
 

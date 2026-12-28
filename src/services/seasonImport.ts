@@ -169,6 +169,8 @@ export interface Passagem {
   dono: string;              // nome do técnico (FutNews ou digitado)
   coachId: string;           // id no ranking; '' = criar técnico novo com o nome acima
   clube: number;             // índice do clube no arquivo
+  /** trocou de técnico no meio do ano: mostra as datas de entrada e saída */
+  datas?: boolean;
   desde?: string;            // aaaa-mm-dd (inclusive)
   ate?: string;              // aaaa-mm-dd (exclusive: dia em que o próximo assumiu)
   ignorar?: boolean;
@@ -201,6 +203,18 @@ export function passagemFinal(passagens: Passagem[], clube: number): Passagem | 
 /** Técnico do ranking no comando do clube na data (para os confrontos). */
 export function tecnicoNaData(passagens: Passagem[], clube: number, data: string): Passagem | undefined {
   return passagens.find((p) => !p.ignorar && p.clube === clube && naPassagem(p, data));
+}
+
+/**
+ * Passagem já gravada que esta temporada continua: o mesmo técnico no mesmo clube até o ano
+ * anterior (ou já cobrindo este ano, quando a temporada é importada de novo). Voltar ao clube
+ * depois de um ano fora começa uma passagem nova.
+ */
+export function passagemQueContinua(coachTeams: CoachTeam[], coachId: string, teamId: string, ano: number): CoachTeam | undefined {
+  return coachTeams
+    .filter((x) => x.coachId === coachId && x.teamId === teamId)
+    .filter((x) => x.anoInicio <= ano && (x.anoFim ?? x.anoInicio) >= ano - 1)
+    .sort((a, b) => (b.anoFim ?? b.anoInicio) - (a.anoFim ?? a.anoInicio))[0];
 }
 
 // ------------------------------------------------------------------ plano de gravação
@@ -286,7 +300,7 @@ export function montarPlano(t: TemporadaJson, base: Base, e: Escolhas): Plano {
       continue;
     }
     const coachId = coachDe(p);
-    const existente = base.coachTeams.find((x) => x.coachId === coachId && x.teamId === teamId);
+    const existente = passagemQueContinua(base.coachTeams, coachId, teamId, ano);
     plano.passagens.push({ p, coachId, teamId, n: numeros(t, p), existente });
   }
 
