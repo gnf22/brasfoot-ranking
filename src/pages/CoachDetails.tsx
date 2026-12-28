@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -11,7 +11,7 @@ import { CoachTeamForm } from '../components/forms/CoachTeamForm';
 import { CoachTitleForm } from '../components/forms/CoachTitleForm';
 import { CoachRelegationForm } from '../components/forms/CoachRelegationForm';
 import { CoachCardModal } from '../components/CoachCardModal';
-import { CoachHeadToHead, useConfrontosDoTecnico } from '../components/CoachHeadToHead';
+import { CoachHeadToHead } from '../components/CoachHeadToHead';
 import { sharedQueries } from '../data/sharedQueries';
 import { Crest, Trophy, Rate, Wdl, Panel, Tabs, fmt, initials, aproveitamento, shortTeamName, rateColor } from '../components/fm';
 import { useSiteData } from '../hooks/useSiteData';
@@ -205,9 +205,10 @@ export function CoachDetails() {
   const coach: Coach | undefined = id && data ? data.coachById[id] : undefined;
   usePageCrumbs('Técnicos', coach?.nome);
 
-  const [tab, setTab] = useState<TabId>('geral');
+  const [searchParams] = useSearchParams();
+  // ?vs= abre direto nos confrontos (link de "inverter lados" e de outro técnico)
+  const [tab, setTab] = useState<TabId>(() => (searchParams.has('vs') ? 'confrontos' : 'geral'));
   const confrontos = useQuery(sharedQueries.confrontos);
-  const duelos = useConfrontosDoTecnico(id, confrontos.data);
 
   // Modais
   const [isCoachModalOpen, setIsCoachModalOpen] = useState(false);
@@ -798,7 +799,7 @@ export function CoachDetails() {
       )}
       {tab === 'confrontos' && data && (
         <div className="cd-full">
-          <CoachHeadToHead duelos={duelos} data={data} />
+          <CoachHeadToHead coachId={id!} confrontos={confrontos.data} data={data} />
         </div>
       )}
 
