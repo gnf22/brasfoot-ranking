@@ -225,8 +225,8 @@
 .cd-chev { vertical-align: -2px; margin: 0 3px 0 -3px; color: var(--fm-text-3); transition: transform .15s; }
 .cd-chev.open { transform: rotate(90deg); color: var(--fm-accent); }
 .cd-career tr.cd-ano td { background: var(--fm-bg); font-size: 12px; color: var(--fm-text-2); border-bottom: 1px solid var(--fm-line-soft); }
-.cd-career tr.cd-ano td.cd-yrs { padding-left: 26px; color: var(--fm-text-3); }
-.cd-career tr.cd-ano .cd-ano-nm { padding-left: 30px; color: var(--fm-text-3); }
+.cd-career tr.cd-ano td.cd-yrs { padding-left: 26px; color: var(--fm-text); }
+.cd-career tr.cd-ano .cd-ano-nm { padding-left: 30px; color: var(--fm-text); }
 .cd-career .fm-tag.cd-ano-tit { background: rgba(232, 184, 74, .14); color: #e8b84a; border-color: rgba(232, 184, 74, .35); }
 .cd-cm-row.cd-expand { cursor: pointer; }
 .cd-cm-anos { margin: 6px 0 0 74px; border-left: 1px solid var(--fm-line); padding-left: 10px; }
