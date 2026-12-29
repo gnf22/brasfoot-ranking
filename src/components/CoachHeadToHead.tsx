@@ -145,7 +145,7 @@ export function CoachHeadToHead({ coachId, confrontos, data }: { coachId: string
         {time(j.a, j.ta, j.ca, true)}
         <span className="h2h-sw"><span className="h2h-s">{j.ga}<i>–</i>{j.gb}</span>{pen && <small>{j.pa}–{j.pb} pên.</small>}</span>
         {time(j.b, j.tb, j.cb, false)}
-        <span className="h2h-c">{j.competicao}</span>
+        <span className="h2h-c">{j.competicao}{j.fase && <small className="h2h-f">{j.fase}</small>}</span>
       </div>
     );
   };
@@ -211,8 +211,8 @@ export function CoachHeadToHead({ coachId, confrontos, data }: { coachId: string
                       : <><span className="h2h-dot" style={{ background: seqLado === 'A' ? ca : cb }} />{seq} vitória{seq > 1 ? 's' : ''} de {primeiro(seqLado === 'A' ? nomeA : nomeB)}</>}
                   </div>
                 </div>
-                {mA && <div><div className="fm-label">Maior vitória · {primeiro(nomeA)}</div><div className="h2h-v">{mA.gA}–{mA.gB} <small>{br(mA.data)} · {mA.competicao}</small></div></div>}
-                {mB && <div><div className="fm-label">Maior vitória · {primeiro(nomeB)}</div><div className="h2h-v">{mB.gB}–{mB.gA} <small>{br(mB.data)} · {mB.competicao}</small></div></div>}
+                {mA && <div><div className="fm-label">Maior vitória · {primeiro(nomeA)}</div><div className="h2h-v">{mA.gA}–{mA.gB} <small>{br(mA.data)} · {mA.competicao}{mA.fase ? ` · ${mA.fase}` : ''}</small></div></div>}
+                {mB && <div><div className="fm-label">Maior vitória · {primeiro(nomeB)}</div><div className="h2h-v">{mB.gB}–{mB.gA} <small>{br(mB.data)} · {mB.competicao}{mB.fase ? ` · ${mB.fase}` : ''}</small></div></div>}
               </div>
             </Panel>
             <Panel title="Por competição" flush>

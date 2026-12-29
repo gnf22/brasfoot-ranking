@@ -127,6 +127,7 @@ export interface ConfrontoJogo {
   gb: number;
   pa?: number | null;    // pênaltis
   pb?: number | null;
+  fase?: string;         // fase no jogo (Semifinal, Final, Fase de grupos...); sem fase em pontos corridos
 }
 
 /** Confrontos diretos de uma temporada (um documento por ano; id = ano). */

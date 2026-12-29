@@ -21,13 +21,34 @@ export interface TJClube {
   liga?: number; posicao?: number; de?: number; situacao?: 'Campeão' | 'Promovido' | 'Permaneceu' | 'Rebaixado';
 }
 export interface TJCampeao { competicao: number; campeao: number; vice: number | null; artilheiro?: { nome: string; clube: string | null; gols: number } }
-/** [data, competição, mandante, visitante, gols mandante, gols visitante, pênaltis mandante, pênaltis visitante] */
-export type TJJogo = [string, number | null, number, number, number, number, number | null, number | null];
+/** [data, competição, mandante, visitante, gols mandante, gols visitante, pênaltis mandante, pênaltis visitante, fase (índice em fases)] */
+export type TJJogo = [string, number | null, number, number, number, number, number | null, number | null, (number | null)?];
 export interface TemporadaJson {
   formato: string; versao: number; ano: number; dataNoJogo: string; temporadaCompleta: boolean;
   competicoes: TJCompeticao[]; clubes: TJClube[]; campeoes: TJCampeao[];
   divisoes: { competicao: number; promovidos: number[]; rebaixados: number[] }[];
   jogos: TJJogo[];
+  /** nomes das fases dos jogos (mata-mata, grupos...); pontos corridos ficam sem fase */
+  fases?: string[];
+}
+
+/**
+ * Fase de um jogo ("Semifinal", "Final", "Fase de grupos"...), ou null em pontos corridos. A rodada da final com a
+ * decisão do 3º lugar vem junta do jogo; separa pelo campeão e o vice da competição.
+ */
+export function faseDoJogo(t: TemporadaJson, j: TJJogo): string | null {
+  const fi = j[8];
+  const f = fi != null ? t.fases?.[fi] ?? null : null;
+  if (!f) return null;
+  if (/^final e decis/i.test(f) && j[1] != null) {
+    const c = t.campeoes.find((x) => x.competicao === j[1]);
+    if (c) {
+      const tem = (x: number) => j[2] === x || j[3] === x;
+      if (c.vice != null) return tem(c.campeao) && tem(c.vice) ? 'Final' : 'Decisão do 3º lugar';
+      return tem(c.campeao) ? 'Final' : 'Decisão do 3º lugar';
+    }
+  }
+  return f;
 }
 
 export function parseTemporada(text: string): TemporadaJson {
@@ -353,7 +374,8 @@ export function montarPlano(t: TemporadaJson, base: Base, e: Escolhas): Plano {
 
   // confrontos diretos
   const passPorKey = new Map(plano.passagens.map((x) => [x.p.key, x]));
-  for (const [data, comp, h, a, gh, ga, ph, pa] of t.jogos) {
+  for (const jogo of t.jogos) {
+    const [data, comp, h, a, gh, ga, ph, pa] = jogo;
     const ph1 = tecnicoNaData(ativas, h, data), pa1 = tecnicoNaData(ativas, a, data);
     const A = ph1 && passPorKey.get(ph1.key), B = pa1 && passPorKey.get(pa1.key);
     if (!A || !B || A.coachId === B.coachId) continue;
@@ -361,6 +383,7 @@ export function montarPlano(t: TemporadaJson, base: Base, e: Escolhas): Plano {
       data, competicao: comp != null ? t.competicoes[comp].nome : 'Amistoso',
       a: A.coachId, ta: A.teamId, ca: t.clubes[h].nome, b: B.coachId, tb: B.teamId, cb: t.clubes[a].nome,
       ga: gh, gb: ga, ...(ph != null ? { pa: ph, pb: pa } : {}),
+      ...(faseDoJogo(t, jogo) ? { fase: faseDoJogo(t, jogo)! } : {}),
     });
   }
   return plano;
