@@ -25,6 +25,18 @@ function clubeDoDono(t: TemporadaJson, d: DonoFutnews) {
   return (mesmo.find((c) => d.selecao || c.pais === 'Brasil') ?? mesmo[0])?.i ?? -1;
 }
 
+/**
+ * Técnico do ranking pelo nome do FutNews: igual, senão um único cujo nome começa o outro
+ * ("Kevin Jones" no ranking e "Kevin Jones da Silva Campos" no FutNews), para não criar um técnico repetido.
+ */
+function tecnicoPeloNome(coaches: { id: string; nome: string }[], dono: string): string | undefined {
+  const n = norm(dono);
+  const igual = coaches.find((c) => norm(c.nome) === n);
+  if (igual) return igual.id;
+  const parecidos = coaches.filter((c) => { const m = norm(c.nome); return m.length >= 5 && (n.startsWith(m + ' ') || m.startsWith(n + ' ')); });
+  return parecidos.length === 1 ? parecidos[0].id : undefined;
+}
+
 export function ImportSeason() {
   usePageCrumbs('Admin', 'Importar temporada');
   const qc = useQueryClient();
@@ -98,7 +110,7 @@ export function ImportSeason() {
         const ci = clubeDoDono(tj, d);
         if (ci < 0) continue;
         const ligado = lig.tecnicos[d.dono];
-        const coachId = (ligado && base.coaches.some((c) => c.id === ligado) ? ligado : base.coaches.find((c) => norm(c.nome) === norm(d.dono))?.id) ?? '';
+        const coachId = (ligado && base.coaches.some((c) => c.id === ligado) ? ligado : tecnicoPeloNome(base.coaches, d.dono)) ?? '';
         ps.push({ key: novaKey(), dono: d.dono, coachId, clube: ci });
       }
       ps.sort((a, b) => a.dono.localeCompare(b.dono, 'pt-BR'));
