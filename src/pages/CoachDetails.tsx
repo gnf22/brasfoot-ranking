@@ -352,17 +352,28 @@ export function CoachDetails() {
     const W = (a: number, b: number) => ((b - a + 1) / span) * 100;
     const mid = (y: number) => X(y) + W(y, y) / 2;
     const ticks = Array.from({ length: span + 1 }, (_, i) => <i key={i} className="cd-tl-tick" style={{ left: `${(i / span) * 100}%` }} />);
-    const seg = (p: Pass) => {
+    /** trechos contínuos em que o técnico realmente esteve na equipe (pula anos sem jogos, ex.: 2028 e 2030) */
+    const trechos = (p: Pass): [number, number][] => {
+      const anos = anosDe(p).map((y) => y.ano);
+      if (!anos.length) return [[p.ini, p.fim]];
+      const out: [number, number][] = [];
+      for (const y of anos) {
+        const u = out[out.length - 1];
+        if (u && y === u[1] + 1) u[1] = y; else out.push([y, y]);
+      }
+      return out;
+    };
+    const seg = (p: Pass) => trechos(p).map(([ini, fim]) => {
       const bg = p.team?.corPrimaria || '#3a4454';
-      const w = W(p.ini, p.fim);
+      const w = W(ini, fim);
       return (
-        <Link key={p.id} to={teamHref(p.team)} className="cd-tl-seg" title={`${p.team?.nome ?? ''} · ${period(p.ini, p.fim)}`}
-          style={{ left: `calc(${X(p.ini)}% + 1px)`, width: `calc(${w}% - 2px)`, background: bg, color: textOn(bg) }}>
+        <Link key={`${p.id}-${ini}`} to={teamHref(p.team)} className="cd-tl-seg" title={`${p.team?.nome ?? ''} · ${period(ini, fim)}`}
+          style={{ left: `calc(${X(ini)}% + 1px)`, width: `calc(${w}% - 2px)`, background: bg, color: textOn(bg) }}>
           <Crest team={p.team} size={14} />
           {w > 7 && <span>{shortTeamName(p.team)}</span>}
         </Link>
       );
-    };
+    });
     const axis = Array.from({ length: span }, (_, i) => y0 + i).filter((y) => (y - y0) % 2 === 0 || y === y1);
     return (
       <Panel title="Linha do tempo" extra={`${y0} – ${y1} · ${span} temporadas`} flush>
