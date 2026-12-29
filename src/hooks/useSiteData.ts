@@ -70,9 +70,12 @@ export function useSiteData(): { data: SiteData | null; isLoading: boolean } {
         gc: pass.reduce((a, p) => a + (Number(p.golsSofridos) || 0), 0),
       };
     });
+    // o importador grava o título do clube e também o do técnico: aqui ficam só os títulos sem técnico do grupo
+    const comTecnico = new Set(tit.map((x) => `${x.teamId}|${x.competitionId}|${x.seasonId}`));
+    const semTecnico = teamTitles.data!.filter((x) => !comTecnico.has(`${x.teamId}|${x.competitionId}|${x.seasonId}`));
     return {
       coaches: c, teams: t, competitions: comp, seasons: s, weights: w,
-      coachTeams: ct, coachTitles: tit, teamTitles: teamTitles.data!, relegations: rel,
+      coachTeams: ct, coachTitles: tit, teamTitles: semTecnico, relegations: rel,
       coachById, teamById: byId(t), compById: byId(comp), seasonById: byId(s),
       weightByComp: Object.fromEntries(w.map((x) => [x.competitionId, x.pontosTitulo || 0])),
       activeSeason: s.find((x) => x.ativa) ?? [...s].sort((a, b) => b.anoInicio - a.anoInicio)[0],
