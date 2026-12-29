@@ -57,7 +57,7 @@ const textOn = (hex?: string) => {
   const l = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
   return l > 150 ? '#10141a' : '#fff';
 };
-const COMP_ORDER: Record<string, number> = { 'Seleções': 1, Mundial: 2, Continental: 3, Nacional: 4, Copa: 5, Supercopa: 6 };
+const COMP_ORDER: Record<string, number> = { 'Seleções': 1, Mundial: 2, Intercontinental: 2.5, Continental: 3, Nacional: 4, Copa: 5, Supercopa: 6 };
 
 function buildView(d: SiteData, coachId: string) {
   const activeYear = d.activeSeason?.anoInicio ?? new Date().getFullYear();

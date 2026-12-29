@@ -22,6 +22,7 @@ export interface Team {
 export type CompetitionType =
   | 'Seleções'
   | 'Mundial'
+  | 'Intercontinental'
   | 'Continental'
   | 'Nacional'
   | 'Copa'

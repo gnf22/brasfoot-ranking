@@ -28,7 +28,7 @@ const INTER: Record<string, string> = {
   'Copa Intercontinental da FIFA': 'Intercont.', 'Copa do Mundo de Clubes da FIFA': 'Mundial',
   'Dérbi das Américas': 'Dérbi', 'Copa Challenger': 'Challenger',
 };
-const INTL_TYPES = ['Mundial', 'Continental'];
+const INTL_TYPES = ['Mundial', 'Intercontinental', 'Continental'];
 
 const dec = (x: number, n = 2) => x.toFixed(n).replace('.', ',');
 const compName = (c?: Competition) => (c ? c.nomeCurto || c.nome : '—');

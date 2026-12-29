@@ -9,16 +9,17 @@ import { cn } from '../utils/cn';
 import './ranking.css';
 
 type Tab = 'geral' | 'competicao';
-const TYPES: CompetitionType[] = ['Mundial', 'Continental', 'Nacional', 'Copa', 'Supercopa', 'Seleções'];
+const TYPES: CompetitionType[] = ['Mundial', 'Intercontinental', 'Continental', 'Nacional', 'Copa', 'Supercopa', 'Seleções'];
 const TYPE_ABBR: Record<CompetitionType, { abbr: string; title: string }> = {
   Mundial: { abbr: 'Mun', title: 'Mundial' },
+  Intercontinental: { abbr: 'Int', title: 'Intercontinental' },
   Continental: { abbr: 'Con', title: 'Continental' },
   Nacional: { abbr: 'Nac', title: 'Nacional' },
   Copa: { abbr: 'Copa', title: 'Copa nacional' },
   Supercopa: { abbr: 'Sup', title: 'Supercopas' },
   'Seleções': { abbr: 'Sel', title: 'Seleções' },
 };
-const GROUP_NAME: Record<CompetitionType, string> = { Mundial: 'Mundial', Continental: 'Continental', Nacional: 'Nacional', Copa: 'Copa nacional', Supercopa: 'Supercopas', 'Seleções': 'Seleções' };
+const GROUP_NAME: Record<CompetitionType, string> = { Mundial: 'Mundial', Intercontinental: 'Intercontinental', Continental: 'Continental', Nacional: 'Nacional', Copa: 'Copa nacional', Supercopa: 'Supercopas', 'Seleções': 'Seleções' };
 
 const teamPath = (t: Team) => (t.tipo === 'Selecao' ? `/national-teams/${t.id}` : `/teams/${t.id}`);
 const Z = () => <span className="rk-z">–</span>;

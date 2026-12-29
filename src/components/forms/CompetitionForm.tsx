@@ -8,7 +8,7 @@ import type { Competition } from '../../models';
 
 const competitionSchema = z.object({
   nome: z.string().min(2, 'Nome deve ter no mínimo 2 caracteres'),
-  tipo: z.enum(['Seleções', 'Mundial', 'Continental', 'Nacional', 'Copa', 'Supercopa']),
+  tipo: z.enum(['Seleções', 'Mundial', 'Intercontinental', 'Continental', 'Nacional', 'Copa', 'Supercopa']),
   continente: z.string().optional(),
   pais: z.string().optional(),
   logo: z.string().optional(),
@@ -40,8 +40,8 @@ export function CompetitionForm({ initialData, onSubmit, onCancel, isLoading }: 
   });
 
   const selectedTipo = watch('tipo');
-  const showContinente = selectedTipo !== 'Mundial';
-  const showPais = selectedTipo !== 'Mundial' && selectedTipo !== 'Continental';
+  const showContinente = selectedTipo !== 'Mundial' && selectedTipo !== 'Intercontinental';
+  const showPais = selectedTipo !== 'Mundial' && selectedTipo !== 'Intercontinental' && selectedTipo !== 'Continental';
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -59,6 +59,7 @@ export function CompetitionForm({ initialData, onSubmit, onCancel, isLoading }: 
           options={[
             { value: 'Seleções', label: 'Seleções' },
             { value: 'Mundial', label: 'Mundial' },
+            { value: 'Intercontinental', label: 'Intercontinental' },
             { value: 'Continental', label: 'Continental' },
             { value: 'Nacional', label: 'Nacional' },
             { value: 'Copa', label: 'Copa' },

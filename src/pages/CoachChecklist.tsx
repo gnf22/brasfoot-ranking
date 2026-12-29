@@ -39,6 +39,7 @@ export function CoachChecklist() {
     const compOrder: Record<string, number> = {
       'Seleções': 1,
       'Mundial': 2,
+      'Intercontinental': 2.5,
       'Continental': 3,
       'Nacional': 4,
       'Copa': 5,
