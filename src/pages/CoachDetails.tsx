@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard, ChevronRight } from 'lucide-react';
+import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { Modal } from '../components/common/Modal';
@@ -210,8 +210,6 @@ export function CoachDetails() {
   const [searchParams] = useSearchParams();
   // ?vs= abre direto nos confrontos (link de "inverter lados" e de outro técnico)
   const [tab, setTab] = useState<TabId>(() => (searchParams.has('vs') ? 'confrontos' : 'geral'));
-  /** passagens abertas ano a ano no histórico de carreira */
-  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
   const confrontos = useQuery(sharedQueries.confrontos);
 
   // Modais
@@ -485,22 +483,40 @@ export function CoachDetails() {
   };
 
   /* ---------- Histórico de carreira ---------- */
+  /** Uma linha por temporada (quando a passagem tem os anos detalhados), senão a passagem inteira. */
+  type Linha = { key: string; p: Pass; periodo: string; temp: number; j: number; v: number; e: number; d: number; gp: number; gc: number; aprov: number; nt: number; atual: boolean; rels: number[] };
+  const linhasDe = (p: Pass): Linha[] => {
+    const anos = anosDe(p);
+    if (!anos.length) {
+      return [{ key: p.id, p, periodo: period(p.ini, p.fim), temp: p.fim - p.ini + 1, j: p.j, v: p.v, e: p.e, d: p.d, gp: p.gp, gc: p.gc, aprov: p.aprov,
+        nt: v.titlesIn(p), atual: !!p.clubeAtual, rels: v.relsIn(p).map((r) => r.year) }];
+    }
+    const ultimo = anos[anos.length - 1].ano;
+    return anos.map((y) => ({
+      key: `${p.id}-${y.ano}`, p, periodo: String(y.ano), temp: 1,
+      j: num(y.jogos), v: num(y.vitorias), e: num(y.empates), d: num(y.derrotas), gp: num(y.golsMarcados), gc: num(y.golsSofridos),
+      aprov: aproveitamento(num(y.vitorias), num(y.empates), num(y.jogos)),
+      nt: v.titles.filter((t) => t.teamId === p.teamId && t.year === y.ano).length,
+      atual: !!p.clubeAtual && y.ano === ultimo,
+      rels: v.relsIn(p).filter((r) => r.year === y.ano).map((r) => r.year),
+    }));
+  };
   const renderCareer = (groups: ('clubes' | 'selecoes')[]) => {
     const cols = isAdmin ? 13 : 12;
-    const abreAnos = (p: Pass) => anosDe(p).length > 1;
-    const alternar = (id: string) => setAbertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-    const titulosNoAno = (p: Pass, ano: number) => v.titles.filter((t) => t.teamId === p.teamId && t.year === ano);
-    const caiuNoAno = (p: Pass, ano: number) => v.relsIn(p).some((r) => r.year === ano);
     const defs = groups.map((g) => g === 'clubes'
       ? { key: g, label: 'Clubes', total: 'Total em clubes', list: v.clubs, filter: 'Clube' as const }
       : { key: g, label: 'Seleções', total: 'Total em seleções', list: v.nats, filter: 'Selecao' as const });
     const totals = (list: Pass[]) => {
       const s = (k: 'j' | 'v' | 'e' | 'd' | 'gp' | 'gc') => list.reduce((a, p) => a + p[k], 0);
-      const seas = new Set(list.flatMap((p) => Array.from({ length: Math.max(0, p.fim - p.ini + 1) }, (_, i) => p.ini + i))).size;
+      const seas = new Set(list.flatMap((p) => { const a = anosDe(p); return a.length ? a.map((y) => y.ano) : Array.from({ length: Math.max(0, p.fim - p.ini + 1) }, (_, i) => p.ini + i); })).size;
       const t = { j: s('j'), v: s('v'), e: s('e'), d: s('d'), gp: s('gp'), gc: s('gc') };
       return { ...t, seas, nt: list.reduce((a, p) => a + v.titlesIn(p), 0), aprov: aproveitamento(t.v, t.e, t.j) };
     };
     const summary = `${new Set(v.clubs.map((p) => p.teamId)).size} clubes · ${new Set(v.nats.map((p) => p.teamId)).size} seleções`;
+    const cabecalho = (g: (typeof defs)[number]) => {
+      const n = g.list.reduce((a, p) => a + linhasDe(p).length, 0);
+      return `${g.label} · ${n} ${n === 1 ? 'temporada' : 'temporadas'}`;
+    };
     return (
       <Panel
         title="Histórico de carreira"
@@ -517,7 +533,7 @@ export function CoachDetails() {
           <table className="fm-table cd-career">
             <thead>
               <tr>
-                <th style={{ width: 104 }}>Período</th><th>Equipe</th><th className="fm-num" title="Temporadas">Temp</th>
+                <th style={{ width: 84 }}>Período</th><th>Equipe</th><th className="fm-num" title="Temporadas">Temp</th>
                 <th className="fm-num">J</th><th className="fm-num">V</th><th className="fm-num">E</th><th className="fm-num">D</th>
                 <th className="fm-num">GP</th><th className="fm-num">GC</th><th className="fm-num">SG</th><th className="fm-num">Tít</th>
                 <th className="fm-num" style={{ width: 130 }}>Aprov.</th>
@@ -528,66 +544,32 @@ export function CoachDetails() {
               {defs.map((g) => {
                 const t = totals(g.list);
                 return [
-                  <tr key={`${g.key}-h`} className="cd-grp"><td colSpan={cols}>{g.label} · {g.list.length} {g.list.length === 1 ? 'passagem' : 'passagens'}</td></tr>,
-                  ...g.list.flatMap((p) => {
-                    const nt = v.titlesIn(p);
-                    const temAnos = abreAnos(p);
-                    const aberto = temAnos && abertos.has(p.id);
-                    return [(
-                      <tr key={p.id} className={temAnos ? 'cd-expand' : undefined} onClick={temAnos ? () => alternar(p.id) : undefined}
-                        title={temAnos ? (aberto ? 'Esconder os anos' : 'Ver ano a ano') : undefined}>
-                        <td className="cd-yrs">
-                          {temAnos && <ChevronRight size={13} className={`cd-chev ${aberto ? 'open' : ''}`} />}
-                          {period(p.ini, p.fim)}
-                        </td>
-                        <td className="cd-team">
-                          <div className="fm-cell-team">
-                            <span className="cd-stripe" style={{ background: p.team?.corPrimaria || '#3a4454' }} />
-                            <Crest team={p.team} size={22} />
-                            <Link to={teamHref(p.team)}>{p.team?.nome || 'Desconhecido'}</Link>
-                            {p.clubeAtual && <span className="fm-tag fm-green cd-sm cd-note">Atual</span>}
-                            {v.relsIn(p).map((r) => <span key={r.id} className="fm-tag fm-red cd-sm cd-note">Rebaixado {r.year}</span>)}
-                          </div>
-                        </td>
-                        <td className="fm-num">{p.fim - p.ini + 1}</td>
-                        <td className="fm-num">{fmt(p.j)}</td>
-                        <td className="fm-num" style={{ color: 'var(--fm-accent)' }}>{p.v}</td>
-                        <td className="fm-num">{p.e}</td>
-                        <td className="fm-num" style={{ color: 'var(--fm-red)' }}>{p.d}</td>
-                        <td className="fm-num">{p.gp}</td>
-                        <td className="fm-num">{p.gc}</td>
-                        <SgCell n={p.gp - p.gc} />
-                        <td className="fm-num">{nt ? <span className="cd-trof">{nt}</span> : <span className="cd-zero">–</span>}</td>
-                        <AprovCell a={p.aprov} />
-                        {isAdmin && <td onClick={(e) => e.stopPropagation()}><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
-                      </tr>
-                    ), ...(aberto ? anosDe(p).map((y) => {
-                      const tt = titulosNoAno(p, y.ano);
-                      return (
-                        <tr key={`${p.id}-${y.ano}`} className="cd-ano">
-                          <td className="cd-yrs">{y.ano}</td>
-                          <td className="cd-team">
-                            <div className="fm-cell-team">
-                              <span className="cd-ano-nm">Temporada {y.ano}</span>
-                              {tt.map((t) => <span key={t.id} className="fm-tag cd-sm cd-note cd-ano-tit">{compName(t.comp)}</span>)}
-                              {caiuNoAno(p, y.ano) && <span className="fm-tag fm-red cd-sm cd-note">Rebaixado</span>}
-                            </div>
-                          </td>
-                          <td className="fm-num" />
-                          <td className="fm-num">{fmt(y.jogos)}</td>
-                          <td className="fm-num" style={{ color: 'var(--fm-accent)' }}>{y.vitorias}</td>
-                          <td className="fm-num">{y.empates}</td>
-                          <td className="fm-num" style={{ color: 'var(--fm-red)' }}>{y.derrotas}</td>
-                          <td className="fm-num">{y.golsMarcados}</td>
-                          <td className="fm-num">{y.golsSofridos}</td>
-                          <SgCell n={y.golsMarcados - y.golsSofridos} />
-                          <td className="fm-num">{tt.length ? <span className="cd-trof">{tt.length}</span> : <span className="cd-zero">–</span>}</td>
-                          <AprovCell a={aproveitamento(y.vitorias, y.empates, y.jogos)} />
-                          {isAdmin && <td />}
-                        </tr>
-                      );
-                    }) : [])];
-                  }),
+                  <tr key={`${g.key}-h`} className="cd-grp"><td colSpan={cols}>{cabecalho(g)}</td></tr>,
+                  ...g.list.flatMap((p) => linhasDe(p).map((l) => (
+                    <tr key={l.key}>
+                      <td className="cd-yrs">{l.periodo}</td>
+                      <td className="cd-team">
+                        <div className="fm-cell-team">
+                          <span className="cd-stripe" style={{ background: p.team?.corPrimaria || '#3a4454' }} />
+                          <Crest team={p.team} size={22} />
+                          <Link to={teamHref(p.team)}>{p.team?.nome || 'Desconhecido'}</Link>
+                          {l.atual && <span className="fm-tag fm-green cd-sm cd-note">Atual</span>}
+                          {l.rels.map((y) => <span key={y} className="fm-tag fm-red cd-sm cd-note">Rebaixado {y}</span>)}
+                        </div>
+                      </td>
+                      <td className="fm-num">{l.temp}</td>
+                      <td className="fm-num">{fmt(l.j)}</td>
+                      <td className="fm-num" style={{ color: 'var(--fm-accent)' }}>{l.v}</td>
+                      <td className="fm-num">{l.e}</td>
+                      <td className="fm-num" style={{ color: 'var(--fm-red)' }}>{l.d}</td>
+                      <td className="fm-num">{l.gp}</td>
+                      <td className="fm-num">{l.gc}</td>
+                      <SgCell n={l.gp - l.gc} />
+                      <td className="fm-num">{l.nt ? <span className="cd-trof">{l.nt}</span> : <span className="cd-zero">–</span>}</td>
+                      <AprovCell a={l.aprov} />
+                      {isAdmin && <td><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
+                    </tr>
+                  ))),
                   g.list.length === 0
                     ? <tr key={`${g.key}-e`}><td colSpan={cols} className="fm-muted">Nenhuma passagem registrada.</td></tr>
                     : (
@@ -612,50 +594,27 @@ export function CoachDetails() {
             const t = totals(g.list);
             return (
               <div key={g.key}>
-                <div className="cd-cm-grp">{g.label} · {g.list.length} {g.list.length === 1 ? 'passagem' : 'passagens'}</div>
+                <div className="cd-cm-grp">{cabecalho(g)}</div>
                 {g.list.length === 0 && <p className="cd-empty">Nenhuma passagem registrada.</p>}
-                {g.list.map((p) => {
-                  const nt = v.titlesIn(p);
-                  const temAnos = abreAnos(p);
-                  const aberto = temAnos && abertos.has(p.id);
-                  return (
-                    <div key={p.id} className={`cd-cm-row ${temAnos ? 'cd-expand' : ''}`} style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}
-                      onClick={temAnos ? () => alternar(p.id) : undefined}>
-                      <div className="cd-cm-l1">
-                        <span className="cd-yrs">{temAnos && <ChevronRight size={12} className={`cd-chev ${aberto ? 'open' : ''}`} />}{period(p.ini, p.fim)}</span>
-                        <Crest team={p.team} size={20} />
-                        <Link to={teamHref(p.team)} className="cd-nm">{p.team?.nome || 'Desconhecido'}</Link>
-                        <Rate value={p.aprov} />
-                      </div>
-                      <div className="cd-cm-l2">
-                        <span><b>{fmt(p.j)}</b> J</span>
-                        <Wdl v={p.v} e={p.e} d={p.d} />
-                        <span>{p.gp}:{p.gc}</span>
-                        {nt > 0 && <span className="cd-trof">{nt} tít.</span>}
-                        {p.clubeAtual && <span className="fm-tag fm-green cd-sm">Atual</span>}
-                        {v.relsIn(p).map((r) => <span key={r.id} className="fm-tag fm-red cd-sm">Rebaixado {r.year}</span>)}
-                        {isAdmin && <span onClick={(e) => e.stopPropagation()}><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></span>}
-                      </div>
-                      {aberto && (
-                        <div className="cd-cm-anos">
-                          {anosDe(p).map((y) => {
-                            const tt = titulosNoAno(p, y.ano);
-                            return (
-                              <div key={y.ano} className="cd-cm-ano">
-                                <span className="cd-yrs">{y.ano}</span>
-                                <span><b>{fmt(y.jogos)}</b> J</span>
-                                <Wdl v={y.vitorias} e={y.empates} d={y.derrotas} />
-                                <span>{y.golsMarcados}:{y.golsSofridos}</span>
-                                {tt.length > 0 && <span className="cd-trof">{tt.length} tít.</span>}
-                                {caiuNoAno(p, y.ano) && <span className="fm-tag fm-red cd-sm">Rebaixado</span>}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                {g.list.flatMap((p) => linhasDe(p).map((l) => (
+                  <div key={l.key} className="cd-cm-row" style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}>
+                    <div className="cd-cm-l1">
+                      <span className="cd-yrs">{l.periodo}</span>
+                      <Crest team={p.team} size={20} />
+                      <Link to={teamHref(p.team)} className="cd-nm">{p.team?.nome || 'Desconhecido'}</Link>
+                      <Rate value={l.aprov} />
                     </div>
-                  );
-                })}
+                    <div className="cd-cm-l2">
+                      <span><b>{fmt(l.j)}</b> J</span>
+                      <Wdl v={l.v} e={l.e} d={l.d} />
+                      <span>{l.gp}:{l.gc}</span>
+                      {l.nt > 0 && <span className="cd-trof">{l.nt} tít.</span>}
+                      {l.atual && <span className="fm-tag fm-green cd-sm">Atual</span>}
+                      {l.rels.map((y) => <span key={y} className="fm-tag fm-red cd-sm">Rebaixado {y}</span>)}
+                      {isAdmin && <RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} />}
+                    </div>
+                  </div>
+                )))}
                 {g.list.length > 0 && (
                   <div className="cd-cm-row cd-tot" style={{ '--c': 'transparent' } as CSSProperties}>
                     <div className="cd-cm-l1"><span className="cd-yrs" /><span className="cd-nm">{g.total}</span><Rate value={t.aprov} /></div>
