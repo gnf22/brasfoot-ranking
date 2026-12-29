@@ -387,12 +387,18 @@ export function CoachDetails() {
               <div className="cd-tl-lab">Títulos</div>
               <div className="cd-tl-track cd-bare">
                 {ticks}
-                {Object.entries(v.tByYear).map(([y, n]) => (
-                  <span key={y}>
-                    <i className="cd-tl-title" style={{ left: `${mid(+y)}%` }} title={`${y}: ${n} ${n > 1 ? 'títulos' : 'título'}`} />
-                    {n > 1 && <span className="cd-tl-count" style={{ left: `${mid(+y)}%` }}>{n}</span>}
-                  </span>
-                ))}
+                {Object.keys(v.tByYear).map((y) => {
+                  const ts = v.titles.filter((t) => t.year === +y);
+                  return (
+                    <span key={y} className="cd-tl-trofs" style={{ left: `${mid(+y)}%` }}>
+                      {ts.map((t) => (
+                        <span key={t.id} className="cd-tl-trof" title={`${y}: ${t.comp ? compName(t.comp) : 'Título'}${t.team ? ` · ${t.team.nome}` : ''}`}>
+                          <Trophy comp={t.comp} size={28} />
+                        </span>
+                      ))}
+                    </span>
+                  );
+                })}
                 {v.rels.filter((r) => r.year).map((r) => (
                   <i key={r.id} className="cd-tl-rel" style={{ left: `${mid(r.year)}%` }} title={`Rebaixamento ${r.year}`} />
                 ))}
@@ -401,7 +407,7 @@ export function CoachDetails() {
               <div className="cd-tl-axis">{axis.map((y) => <span key={y} style={{ left: `${mid(y)}%` }}>{y}</span>)}</div>
             </div>
             <div className="cd-tl-legend">
-              <span><i className="cd-t" />Título (número = títulos na temporada)</span>
+              <span><i className="cd-t" />Título (um troféu por conquista na temporada)</span>
               <span><i className="cd-r" />Rebaixamento</span>
             </div>
           </div>
