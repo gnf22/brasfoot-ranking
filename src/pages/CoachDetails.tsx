@@ -517,7 +517,7 @@ export function CoachDetails() {
           <table className="fm-table cd-career">
             <thead>
               <tr>
-                <th style={{ width: 84 }}>Período</th><th>Equipe</th><th className="fm-num" title="Temporadas">Temp</th>
+                <th style={{ width: 104 }}>Período</th><th>Equipe</th><th className="fm-num" title="Temporadas">Temp</th>
                 <th className="fm-num">J</th><th className="fm-num">V</th><th className="fm-num">E</th><th className="fm-num">D</th>
                 <th className="fm-num">GP</th><th className="fm-num">GC</th><th className="fm-num">SG</th><th className="fm-num">Tít</th>
                 <th className="fm-num" style={{ width: 130 }}>Aprov.</th>
