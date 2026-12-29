@@ -6,7 +6,7 @@ import { Crest, CompLogo, Panel, PageHead, Wdl, Rate, fmt, initials } from '../c
 import { usePageCrumbs } from '../layouts/PageMeta';
 import { sharedQueries } from '../data/sharedQueries';
 import {
-  parseTemporada, buscarDonosFutnews, lerLigacoes, lerCompetidoresFutnews, salvarCompetidoresFutnews, parseCompetidores, candidatosClube, sugestaoCompeticao, norm,
+  parseTemporada, buscarDonosFutnews, lerLigacoes, lerCompetidoresFutnews, salvarCompetidoresFutnews, parseCompetidores, candidatosClube, sugestaoCompeticao, norm, normNome,
   numeros, aprov, montarPlano, gravarPlano,
   type TemporadaJson, type Passagem, type Base, type Escolhas, type Ligacoes, type DonoFutnews,
 } from '../services/seasonImport';
@@ -20,8 +20,8 @@ const novaKey = () => `p${Date.now().toString(36)}${seq++}`;
 
 /** Clube do arquivo com o nome do clube do FutNews (clubes: preferir os do Brasil). */
 function clubeDoDono(t: TemporadaJson, d: DonoFutnews) {
-  const n = norm(d.clube);
-  const mesmo = t.clubes.filter((c) => c.selecao === d.selecao && norm(c.nome) === n);
+  const n = normNome(d.clube);
+  const mesmo = t.clubes.filter((c) => c.selecao === d.selecao && normNome(c.nome) === n);
   return (mesmo.find((c) => d.selecao || c.pais === 'Brasil') ?? mesmo[0])?.i ?? -1;
 }
 

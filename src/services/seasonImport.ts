@@ -141,13 +141,18 @@ export async function lerLigacoes(): Promise<Ligacoes> {
 
 export const norm = (s: string) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/** Nomes do jogo que o FutNews e o ranking escrevem de outro jeito (já normalizados). */
+const NOME_ALIAS: Record<string, string> = { eua: 'estados unidos', usa: 'estados unidos', 'paises baixos': 'holanda', 'coreia do sul': 'coreia do sul' };
+/** Nome normalizado com os apelidos resolvidos ("EUA" e "Estados Unidos" ficam iguais). */
+export const normNome = (s: string) => { const n = norm(s); return NOME_ALIAS[n] ?? n; };
+
 /** Clubes do ranking com o nome do jogo inteiro dentro do nome ("Palmeiras" → "Sociedade Esportiva Palmeiras"). */
 export function candidatosClube(nome: string, selecao: boolean, teams: Team[], outrosDoPais: string[] = []): Team[] {
-  const n = norm(nome);
+  const n = normNome(nome);
   const tem = (t: Team, x: string) => (' ' + norm(t.nome) + ' ').includes(' ' + x + ' ');
   const tipoOk = (t: Team) => (selecao ? t.tipo === 'Selecao' : t.tipo !== 'Selecao');
   const all = teams.filter((t) => tipoOk(t) && tem(t, n));
-  const exato = all.filter((t) => norm(t.nome) === n);
+  const exato = all.filter((t) => normNome(t.nome) === n);
   if (exato.length) return exato;
   // "Sport" não é "Sport Club Corinthians Paulista": descarta nomes que contêm outro clube do mesmo país do jogo
   const outros = outrosDoPais.map(norm).filter((x) => x && x !== n && !n.includes(x));
@@ -290,7 +295,7 @@ export function montarPlano(t: TemporadaJson, base: Base, e: Escolhas): Plano {
     const ja = plano.teamsNovos.find((x) => x.clube === ci);
     if (ja) return ja.id;
     const c = t.clubes[ci];
-    const fn = e.futnews.find((d) => norm(d.clube) === norm(c.nome) && d.selecao === c.selecao) ?? null;
+    const fn = e.futnews.find((d) => normNome(d.clube) === normNome(c.nome) && d.selecao === c.selecao) ?? null;
     const extra = e.futnewsClubes?.[norm(c.nome)];
     const data: Omit<Team, 'id'> = {
       nome: c.nome, escudo: fn?.logo ?? extra?.logo ?? '', corPrimaria: fn?.cor ?? extra?.cor ?? '#2a3240', corSecundaria: fn?.cor2 ?? extra?.cor2 ?? '#ffffff',
@@ -372,11 +377,35 @@ function totais(stats: CoachTeamYearStat[]) {
 }
 
 /** Grava o plano: um lote no Firestore e uma atualização do documento resumo. */
+export type OpGravacao = { col: SnapshotCollection | 'import_links'; id: string; data: Record<string, unknown>; del?: boolean };
+
 export async function gravarPlano(plano: Plano, base: Base, ligacoes: Ligacoes): Promise<{ gravados: number }> {
+  const ops = opsDoPlano(plano, base, ligacoes);
+  // remove campos undefined (o Firestore recusa)
+  const limpo = (o: Record<string, unknown>) => JSON.parse(JSON.stringify(o)) as Record<string, unknown>;
+  for (let i = 0; i < ops.length; i += 450) {
+    const batch = writeBatch(db);
+    for (const op of ops.slice(i, i + 450)) {
+      if (op.del) batch.delete(doc(db, op.col, op.id));
+      else batch.set(doc(db, op.col, op.id), limpo(op.data));
+    }
+    await batch.commit();
+  }
+  const changes: SnapshotChange[] = ops
+    .filter((op) => op.col !== 'import_links')
+    .map((op): SnapshotChange => (op.del
+      ? { type: 'delete', collection: op.col as SnapshotCollection, id: op.id }
+      : { type: 'set', collection: op.col as SnapshotCollection, id: op.id, data: limpo(op.data) }));
+  await applyToSnapshot(...changes);
+  return { gravados: ops.length };
+}
+
+/** Tudo o que a gravação do plano escreve (coleção, id, dados ou apagar), na ordem. */
+export function opsDoPlano(plano: Plano, base: Base, ligacoes: Ligacoes): OpGravacao[] {
   if (plano.pendencias.length) throw new Error('Resolva as pendências antes de gravar.');
   const ano = plano.ano;
   const now = new Date().toISOString();
-  const ops: { col: SnapshotCollection | 'import_links'; id: string; data: Record<string, unknown>; del?: boolean }[] = [];
+  const ops: OpGravacao[] = [];
   const put = (col: SnapshotCollection | 'import_links', id: string, data: Record<string, unknown>) => ops.push({ col, id, data });
 
   if (plano.season.nova) put('seasons', plano.season.id, { descricao: String(ano), anoInicio: ano, anoFim: ano, ativa: false });
@@ -444,24 +473,7 @@ export async function gravarPlano(plano: Plano, base: Base, ligacoes: Ligacoes):
   const conf: Omit<Confrontos, 'id'> = { ano, seasonId: plano.season.id, jogos: plano.confrontos };
   put('confrontos', String(ano), conf as unknown as Record<string, unknown>);
   put('import_links', 'brasfoot', ligacoes as unknown as Record<string, unknown>);
-
-  // remove campos undefined (o Firestore recusa)
-  const limpo = (o: Record<string, unknown>) => JSON.parse(JSON.stringify(o)) as Record<string, unknown>;
-  for (let i = 0; i < ops.length; i += 450) {
-    const batch = writeBatch(db);
-    for (const op of ops.slice(i, i + 450)) {
-      if (op.del) batch.delete(doc(db, op.col, op.id));
-      else batch.set(doc(db, op.col, op.id), limpo(op.data));
-    }
-    await batch.commit();
-  }
-  const changes: SnapshotChange[] = ops
-    .filter((op) => op.col !== 'import_links')
-    .map((op): SnapshotChange => (op.del
-      ? { type: 'delete', collection: op.col as SnapshotCollection, id: op.id }
-      : { type: 'set', collection: op.col as SnapshotCollection, id: op.id, data: limpo(op.data) }));
-  await applyToSnapshot(...changes);
-  return { gravados: ops.length };
+  return ops;
 }
 
 /** Guarda só as ligações (sem gravar a temporada). */
