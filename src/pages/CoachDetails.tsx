@@ -484,16 +484,16 @@ export function CoachDetails() {
 
   /* ---------- Histórico de carreira ---------- */
   /** Uma linha por temporada (quando a passagem tem os anos detalhados), senão a passagem inteira. */
-  type Linha = { key: string; p: Pass; periodo: string; temp: number; j: number; v: number; e: number; d: number; gp: number; gc: number; aprov: number; nt: number; atual: boolean; rels: number[] };
+  type Linha = { key: string; ano: number; p: Pass; periodo: string; temp: number; j: number; v: number; e: number; d: number; gp: number; gc: number; aprov: number; nt: number; atual: boolean; rels: number[] };
   const linhasDe = (p: Pass): Linha[] => {
     const anos = anosDe(p);
     if (!anos.length) {
-      return [{ key: p.id, p, periodo: period(p.ini, p.fim), temp: p.fim - p.ini + 1, j: p.j, v: p.v, e: p.e, d: p.d, gp: p.gp, gc: p.gc, aprov: p.aprov,
+      return [{ key: p.id, ano: p.fim, p, periodo: period(p.ini, p.fim), temp: p.fim - p.ini + 1, j: p.j, v: p.v, e: p.e, d: p.d, gp: p.gp, gc: p.gc, aprov: p.aprov,
         nt: v.titlesIn(p), atual: !!p.clubeAtual, rels: v.relsIn(p).map((r) => r.year) }];
     }
     const ultimo = anos[anos.length - 1].ano;
     return anos.map((y) => ({
-      key: `${p.id}-${y.ano}`, p, periodo: String(y.ano), temp: 1,
+      key: `${p.id}-${y.ano}`, ano: y.ano, p, periodo: String(y.ano), temp: 1,
       j: num(y.jogos), v: num(y.vitorias), e: num(y.empates), d: num(y.derrotas), gp: num(y.golsMarcados), gc: num(y.golsSofridos),
       aprov: aproveitamento(num(y.vitorias), num(y.empates), num(y.jogos)),
       nt: v.titles.filter((t) => t.teamId === p.teamId && t.year === y.ano).length,
@@ -501,6 +501,8 @@ export function CoachDetails() {
       rels: v.relsIn(p).filter((r) => r.year === y.ano).map((r) => r.year),
     }));
   };
+  /** todas as linhas do grupo, da temporada mais recente para a mais antiga */
+  const linhasDoGrupo = (list: Pass[]) => list.flatMap(linhasDe).sort((a, b) => b.ano - a.ano);
   const renderCareer = (groups: ('clubes' | 'selecoes')[]) => {
     const cols = isAdmin ? 13 : 12;
     const defs = groups.map((g) => g === 'clubes'
@@ -545,7 +547,7 @@ export function CoachDetails() {
                 const t = totals(g.list);
                 return [
                   <tr key={`${g.key}-h`} className="cd-grp"><td colSpan={cols}>{cabecalho(g)}</td></tr>,
-                  ...g.list.flatMap((p) => linhasDe(p).map((l) => (
+                  ...linhasDoGrupo(g.list).map((l) => { const p = l.p; return (
                     <tr key={l.key}>
                       <td className="cd-yrs">{l.periodo}</td>
                       <td className="cd-team">
@@ -569,7 +571,7 @@ export function CoachDetails() {
                       <AprovCell a={l.aprov} />
                       {isAdmin && <td><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
                     </tr>
-                  ))),
+                  ); }),
                   g.list.length === 0
                     ? <tr key={`${g.key}-e`}><td colSpan={cols} className="fm-muted">Nenhuma passagem registrada.</td></tr>
                     : (
@@ -596,7 +598,7 @@ export function CoachDetails() {
               <div key={g.key}>
                 <div className="cd-cm-grp">{cabecalho(g)}</div>
                 {g.list.length === 0 && <p className="cd-empty">Nenhuma passagem registrada.</p>}
-                {g.list.flatMap((p) => linhasDe(p).map((l) => (
+                {linhasDoGrupo(g.list).map((l) => { const p = l.p; return (
                   <div key={l.key} className="cd-cm-row" style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}>
                     <div className="cd-cm-l1">
                       <span className="cd-yrs">{l.periodo}</span>
@@ -614,7 +616,7 @@ export function CoachDetails() {
                       {isAdmin && <RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} />}
                     </div>
                   </div>
-                )))}
+                ); })}
                 {g.list.length > 0 && (
                   <div className="cd-cm-row cd-tot" style={{ '--c': 'transparent' } as CSSProperties}>
                     <div className="cd-cm-l1"><span className="cd-yrs" /><span className="cd-nm">{g.total}</span><Rate value={t.aprov} /></div>
