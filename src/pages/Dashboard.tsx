@@ -20,10 +20,13 @@ const TOP_TABS: { id: TopTab; label: string }[] = [
 type BoardRow = { key: string; coach?: Coach; team?: Team; value: ReactNode; raw: number; sub: string; cls?: 'db-good' | 'db-bad' };
 type Board = { id: string; title: string; tab: string; crit?: string; neg?: boolean; asc?: boolean; group?: 'titulos' | 'rebaix'; rows: BoardRow[] };
 
-const NACIONAIS: Record<string, string> = { 'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa' };
+const NACIONAIS: Record<string, string> = {
+  'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa', Apertura: 'Apertura', Clausura: 'Clausura',
+};
 const INTER: Record<string, string> = {
   'Copa Libertadores da América': 'Liberta', 'Copa Sul-Americana': 'Sul-Am.', 'Recopa Sul-Americana': 'Recopa',
   'Copa Intercontinental da FIFA': 'Intercont.', 'Copa do Mundo de Clubes da FIFA': 'Mundial',
+  'Dérbi das Américas': 'Dérbi', 'Copa Challenger': 'Challenger',
 };
 const INTL_TYPES = ['Mundial', 'Continental'];
 
@@ -98,7 +101,7 @@ function buildBoards(d: SiteData): Board[] {
     { id: 'jogos', title: 'Mais jogos', tab: 'Jogos', rows: top5(R, (r) => r.totalJogos).map((r) => ({ ...fromRank(r), value: fmt(r.totalJogos), raw: r.totalJogos, sub: `${r.totalVitorias} V · ${r.totalEmpates} E · ${r.totalDerrotas} D` })) },
     { id: 'rodados', title: 'Técnicos que mais rodaram', tab: 'Rodados', crit: 'clubes', rows: top5(Object.entries(distinct).map(([c, s]) => ({ c, n: s.size })), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: `${d.coachTeams.filter((p) => p.coachId === x.c).length} passagens` })) },
 
-    { id: 'nac', title: 'Títulos nacionais', tab: 'Nacionais', group: 'titulos', crit: 'Série A · CdB · Super', rows: top5(titleCount(byNames(NACIONAIS)), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: breakdown(x.c, NACIONAIS) })) },
+    { id: 'nac', title: 'Títulos nacionais', tab: 'Nacionais', group: 'titulos', crit: 'Série A · CdB · Super · turnos', rows: top5(titleCount(byNames(NACIONAIS)), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: breakdown(x.c, NACIONAIS) })) },
     { id: 'inter', title: 'Títulos internacionais', tab: 'Internacionais', group: 'titulos', crit: 'clubes', rows: top5(titleCount(byNames(INTER)), (x) => x.n).map((x) => ({ key: x.c, coach: coachById[x.c], value: x.n, raw: x.n, sub: breakdown(x.c, INTER) })) },
     {
       id: 'sel', title: 'Títulos por seleção', tab: 'Seleções', group: 'titulos',
