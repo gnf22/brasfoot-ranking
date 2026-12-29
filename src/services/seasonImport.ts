@@ -88,17 +88,26 @@ export async function salvarCompetidoresFutnews(arqs: CompetidoresFutnews[]) {
   await setDoc(COMPETIDORES_REF(), JSON.parse(JSON.stringify(novos)), { merge: true });
 }
 
-/** Donos dos clubes e seleções, juntando todas as competições importadas. */
+/**
+ * Donos dos clubes e seleções, juntando todas as competições importadas. Vale o arquivo exportado mais
+ * recente: uma Euro/Copa América de anos atrás não pode trocar o técnico de uma seleção da Copa do Mundo
+ * de agora. Cada técnico fica com uma seleção e um clube (o do arquivo mais recente em que aparece).
+ */
 export async function buscarDonosFutnews(): Promise<DonoFutnews[]> {
-  const blocos = Object.values(await lerCompetidoresFutnews());
+  const blocos = Object.values(await lerCompetidoresFutnews())
+    .sort((a, b) => (b.exportadoEm || '').localeCompare(a.exportadoEm || '') || (b.temporada || 0) - (a.temporada || 0));
   const out: DonoFutnews[] = [];
   const visto = new Set<string>();
+  const tecnico = new Set<string>();
   for (const b of blocos) {
     for (const c of b.competidores ?? []) {
       if (!c.dono || !c.ownerId) continue;
-      const k = `${c.selecao ? 's' : 'c'}|${norm(c.clube)}`;
+      const tipo = c.selecao ? 's' : 'c';
+      const k = `${tipo}|${norm(c.clube)}`;
       if (visto.has(k)) continue;
       visto.add(k);
+      if (tecnico.has(`${tipo}|${c.ownerId}`)) continue;
+      tecnico.add(`${tipo}|${c.ownerId}`);
       out.push({ clube: c.clube, selecao: !!c.selecao, dono: c.dono, ownerId: c.ownerId, logo: c.logo ?? null, cor: c.cor ?? null, cor2: c.cor2 ?? null });
     }
   }
@@ -367,7 +376,7 @@ export async function gravarPlano(plano: Plano, base: Base, ligacoes: Ligacoes):
   if (plano.pendencias.length) throw new Error('Resolva as pendências antes de gravar.');
   const ano = plano.ano;
   const now = new Date().toISOString();
-  const ops: { col: SnapshotCollection | 'import_links'; id: string; data: Record<string, unknown> }[] = [];
+  const ops: { col: SnapshotCollection | 'import_links'; id: string; data: Record<string, unknown>; del?: boolean }[] = [];
   const put = (col: SnapshotCollection | 'import_links', id: string, data: Record<string, unknown>) => ops.push({ col, id, data });
 
   if (plano.season.nova) put('seasons', plano.season.id, { descricao: String(ano), anoInicio: ano, anoFim: ano, ativa: false });
@@ -404,6 +413,25 @@ export async function gravarPlano(plano: Plano, base: Base, ligacoes: Ligacoes):
       for (const o of base.coachTeams) if (o.coachId === pp.coachId && !gravadas.has(o.id) && o.clubeAtual) put('coach_teams', o.id, { ...o, id: undefined, clubeAtual: false } as Record<string, unknown>);
     }
   }
+  // passagens importadas que tinham este ano e não estão mais no plano (técnico errado numa importação
+  // anterior): o ano sai delas; sem nenhum ano, a passagem é apagada
+  const noPlano = new Set(plano.passagens.map((x) => x.existente?.id).filter(Boolean));
+  for (const o of base.coachTeams) {
+    if (noPlano.has(o.id) || !(o.observacoes || '').startsWith('Importado do Brasfoot')) continue;
+    if (!(o.estatisticasPorAno ?? []).some((x) => x.ano === ano)) continue;
+    const anos = o.estatisticasPorAno.filter((x) => x.ano !== ano);
+    if (!anos.length) {
+      ops.push({ col: 'coach_teams', id: o.id, data: {}, del: true });
+      continue;
+    }
+    const tot = totais(anos);
+    put('coach_teams', o.id, {
+      ...o, id: undefined, estatisticasPorAno: anos, ...tot,
+      anoInicio: Math.min(...anos.map((x) => x.ano)), anoFim: Math.max(...anos.map((x) => x.ano)),
+      clubeAtual: o.clubeAtual && Math.max(...anos.map((x) => x.ano)) >= ano,
+      aproveitamento: tot.jogos ? Math.round(((tot.vitorias * 3 + tot.empates) / (tot.jogos * 3)) * 10000) / 100 : 0,
+    } as Record<string, unknown>);
+  }
   for (const x of plano.titulosClube) {
     put('team_titles', x.existente?.id ?? novoId('team_titles'), { teamId: x.teamId, competitionId: x.competitionId, seasonId: plano.season.id, observacoes: x.existente?.observacoes || obs(ano) });
   }
@@ -421,12 +449,17 @@ export async function gravarPlano(plano: Plano, base: Base, ligacoes: Ligacoes):
   const limpo = (o: Record<string, unknown>) => JSON.parse(JSON.stringify(o)) as Record<string, unknown>;
   for (let i = 0; i < ops.length; i += 450) {
     const batch = writeBatch(db);
-    for (const op of ops.slice(i, i + 450)) batch.set(doc(db, op.col, op.id), limpo(op.data));
+    for (const op of ops.slice(i, i + 450)) {
+      if (op.del) batch.delete(doc(db, op.col, op.id));
+      else batch.set(doc(db, op.col, op.id), limpo(op.data));
+    }
     await batch.commit();
   }
   const changes: SnapshotChange[] = ops
     .filter((op) => op.col !== 'import_links')
-    .map((op) => ({ type: 'set', collection: op.col as SnapshotCollection, id: op.id, data: limpo(op.data) }));
+    .map((op): SnapshotChange => (op.del
+      ? { type: 'delete', collection: op.col as SnapshotCollection, id: op.id }
+      : { type: 'set', collection: op.col as SnapshotCollection, id: op.id, data: limpo(op.data) }));
   await applyToSnapshot(...changes);
   return { gravados: ops.length };
 }
