@@ -218,3 +218,18 @@
 }
 
 /* Confrontos diretos */
+
+/* histórico de carreira: passagem aberta ano a ano */
+.cd-career tr.cd-expand { cursor: pointer; }
+.cd-career tr.cd-expand:hover td { background: var(--fm-panel-2); }
+.cd-chev { vertical-align: -2px; margin: 0 3px 0 -3px; color: var(--fm-text-3); transition: transform .15s; }
+.cd-chev.open { transform: rotate(90deg); color: var(--fm-accent); }
+.cd-career tr.cd-ano td { background: var(--fm-bg); font-size: 12px; color: var(--fm-text-2); border-bottom: 1px solid var(--fm-line-soft); }
+.cd-career tr.cd-ano td.cd-yrs { padding-left: 26px; color: var(--fm-text-3); }
+.cd-career tr.cd-ano .cd-ano-nm { padding-left: 30px; color: var(--fm-text-3); }
+.cd-ano-tit { background: rgba(232, 184, 74, .14); color: #e8b84a; }
+.cd-cm-row.cd-expand { cursor: pointer; }
+.cd-cm-anos { margin: 6px 0 0 74px; border-left: 1px solid var(--fm-line); padding-left: 10px; }
+.cd-cm-ano { display: flex; align-items: center; gap: 10px; padding: 3px 0; font: 500 11.5px var(--fm-num); color: var(--fm-text-3); flex-wrap: wrap; }
+.cd-cm-ano .cd-yrs { width: 34px; color: var(--fm-text-2); font-weight: 600; }
+.cd-cm-ano b { color: var(--fm-text-2); }

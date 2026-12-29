@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard } from 'lucide-react';
+import { Pencil, Plus, Trash2, X, ListChecks, ArrowDown, IdCard, ChevronRight } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../contexts/AuthContext';
 import { Modal } from '../components/common/Modal';
@@ -45,6 +45,8 @@ const num = (x: unknown) => Number(x) || 0;
 const dec = (x: number, n = 1) => Number(x || 0).toFixed(n).replace('.', ',');
 const pct = (a: number, b: number) => (b ? (a / b) * 100 : 0);
 const period = (ini: number, fim: number) => (fim !== ini ? `${ini}–${fim}` : `${ini}`);
+/** Números de cada temporada da passagem (só quando há mais de um ano detalhado). */
+const anosDe = (p: Pass) => [...(p.estatisticasPorAno ?? [])].filter((x) => x && x.ano).sort((a, b) => a.ano - b.ano);
 const teamHref = (t?: Team) => (t ? (t.tipo === 'Selecao' ? `/national-teams/${t.id}` : `/teams/${t.id}`) : '#');
 const compName = (c?: Competition) => (c ? c.nomeCurto || c.nome : 'Desconhecida');
 const textOn = (hex?: string) => {
@@ -208,6 +210,8 @@ export function CoachDetails() {
   const [searchParams] = useSearchParams();
   // ?vs= abre direto nos confrontos (link de "inverter lados" e de outro técnico)
   const [tab, setTab] = useState<TabId>(() => (searchParams.has('vs') ? 'confrontos' : 'geral'));
+  /** passagens abertas ano a ano no histórico de carreira */
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set());
   const confrontos = useQuery(sharedQueries.confrontos);
 
   // Modais
@@ -483,6 +487,10 @@ export function CoachDetails() {
   /* ---------- Histórico de carreira ---------- */
   const renderCareer = (groups: ('clubes' | 'selecoes')[]) => {
     const cols = isAdmin ? 13 : 12;
+    const abreAnos = (p: Pass) => anosDe(p).length > 1;
+    const alternar = (id: string) => setAbertos((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    const titulosNoAno = (p: Pass, ano: number) => v.titles.filter((t) => t.teamId === p.teamId && t.year === ano);
+    const caiuNoAno = (p: Pass, ano: number) => v.relsIn(p).some((r) => r.year === ano);
     const defs = groups.map((g) => g === 'clubes'
       ? { key: g, label: 'Clubes', total: 'Total em clubes', list: v.clubs, filter: 'Clube' as const }
       : { key: g, label: 'Seleções', total: 'Total em seleções', list: v.nats, filter: 'Selecao' as const });
@@ -521,11 +529,17 @@ export function CoachDetails() {
                 const t = totals(g.list);
                 return [
                   <tr key={`${g.key}-h`} className="cd-grp"><td colSpan={cols}>{g.label} · {g.list.length} {g.list.length === 1 ? 'passagem' : 'passagens'}</td></tr>,
-                  ...g.list.map((p) => {
+                  ...g.list.flatMap((p) => {
                     const nt = v.titlesIn(p);
-                    return (
-                      <tr key={p.id}>
-                        <td className="cd-yrs">{period(p.ini, p.fim)}</td>
+                    const temAnos = abreAnos(p);
+                    const aberto = temAnos && abertos.has(p.id);
+                    return [(
+                      <tr key={p.id} className={temAnos ? 'cd-expand' : undefined} onClick={temAnos ? () => alternar(p.id) : undefined}
+                        title={temAnos ? (aberto ? 'Esconder os anos' : 'Ver ano a ano') : undefined}>
+                        <td className="cd-yrs">
+                          {temAnos && <ChevronRight size={13} className={`cd-chev ${aberto ? 'open' : ''}`} />}
+                          {period(p.ini, p.fim)}
+                        </td>
                         <td className="cd-team">
                           <div className="fm-cell-team">
                             <span className="cd-stripe" style={{ background: p.team?.corPrimaria || '#3a4454' }} />
@@ -545,9 +559,34 @@ export function CoachDetails() {
                         <SgCell n={p.gp - p.gc} />
                         <td className="fm-num">{nt ? <span className="cd-trof">{nt}</span> : <span className="cd-zero">–</span>}</td>
                         <AprovCell a={p.aprov} />
-                        {isAdmin && <td><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
+                        {isAdmin && <td onClick={(e) => e.stopPropagation()}><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></td>}
                       </tr>
-                    );
+                    ), ...(aberto ? anosDe(p).map((y) => {
+                      const tt = titulosNoAno(p, y.ano);
+                      return (
+                        <tr key={`${p.id}-${y.ano}`} className="cd-ano">
+                          <td className="cd-yrs">{y.ano}</td>
+                          <td className="cd-team">
+                            <div className="fm-cell-team">
+                              <span className="cd-ano-nm">Temporada {y.ano}</span>
+                              {tt.map((t) => <span key={t.id} className="fm-tag cd-sm cd-note cd-ano-tit">{compName(t.comp)}</span>)}
+                              {caiuNoAno(p, y.ano) && <span className="fm-tag fm-red cd-sm cd-note">Rebaixado</span>}
+                            </div>
+                          </td>
+                          <td className="fm-num" />
+                          <td className="fm-num">{fmt(y.jogos)}</td>
+                          <td className="fm-num" style={{ color: 'var(--fm-accent)' }}>{y.vitorias}</td>
+                          <td className="fm-num">{y.empates}</td>
+                          <td className="fm-num" style={{ color: 'var(--fm-red)' }}>{y.derrotas}</td>
+                          <td className="fm-num">{y.golsMarcados}</td>
+                          <td className="fm-num">{y.golsSofridos}</td>
+                          <SgCell n={y.golsMarcados - y.golsSofridos} />
+                          <td className="fm-num">{tt.length ? <span className="cd-trof">{tt.length}</span> : <span className="cd-zero">–</span>}</td>
+                          <AprovCell a={aproveitamento(y.vitorias, y.empates, y.jogos)} />
+                          {isAdmin && <td />}
+                        </tr>
+                      );
+                    }) : [])];
                   }),
                   g.list.length === 0
                     ? <tr key={`${g.key}-e`}><td colSpan={cols} className="fm-muted">Nenhuma passagem registrada.</td></tr>
@@ -577,10 +616,13 @@ export function CoachDetails() {
                 {g.list.length === 0 && <p className="cd-empty">Nenhuma passagem registrada.</p>}
                 {g.list.map((p) => {
                   const nt = v.titlesIn(p);
+                  const temAnos = abreAnos(p);
+                  const aberto = temAnos && abertos.has(p.id);
                   return (
-                    <div key={p.id} className="cd-cm-row" style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}>
+                    <div key={p.id} className={`cd-cm-row ${temAnos ? 'cd-expand' : ''}`} style={{ '--c': p.team?.corPrimaria || '#3a4454' } as CSSProperties}
+                      onClick={temAnos ? () => alternar(p.id) : undefined}>
                       <div className="cd-cm-l1">
-                        <span className="cd-yrs">{period(p.ini, p.fim)}</span>
+                        <span className="cd-yrs">{temAnos && <ChevronRight size={12} className={`cd-chev ${aberto ? 'open' : ''}`} />}{period(p.ini, p.fim)}</span>
                         <Crest team={p.team} size={20} />
                         <Link to={teamHref(p.team)} className="cd-nm">{p.team?.nome || 'Desconhecido'}</Link>
                         <Rate value={p.aprov} />
@@ -592,8 +634,25 @@ export function CoachDetails() {
                         {nt > 0 && <span className="cd-trof">{nt} tít.</span>}
                         {p.clubeAtual && <span className="fm-tag fm-green cd-sm">Atual</span>}
                         {v.relsIn(p).map((r) => <span key={r.id} className="fm-tag fm-red cd-sm">Rebaixado {r.year}</span>)}
-                        {isAdmin && <RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} />}
+                        {isAdmin && <span onClick={(e) => e.stopPropagation()}><RowActions onEdit={() => openTeam(findTeamPass(p.id), g.filter)} onDelete={() => handleDeleteTeam(p.id)} /></span>}
                       </div>
+                      {aberto && (
+                        <div className="cd-cm-anos">
+                          {anosDe(p).map((y) => {
+                            const tt = titulosNoAno(p, y.ano);
+                            return (
+                              <div key={y.ano} className="cd-cm-ano">
+                                <span className="cd-yrs">{y.ano}</span>
+                                <span><b>{fmt(y.jogos)}</b> J</span>
+                                <Wdl v={y.vitorias} e={y.empates} d={y.derrotas} />
+                                <span>{y.golsMarcados}:{y.golsSofridos}</span>
+                                {tt.length > 0 && <span className="cd-trof">{tt.length} tít.</span>}
+                                {caiuNoAno(p, y.ano) && <span className="fm-tag fm-red cd-sm">Rebaixado</span>}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
