@@ -21,7 +21,7 @@ type BoardRow = { key: string; coach?: Coach; team?: Team; value: ReactNode; raw
 type Board = { id: string; title: string; tab: string; crit?: string; neg?: boolean; asc?: boolean; group?: 'titulos' | 'rebaix'; rows: BoardRow[] };
 
 const NACIONAIS: Record<string, string> = {
-  'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa', Apertura: 'Apertura', Clausura: 'Clausura',
+  'Campeonato Brasileiro Série A': 'Série A', 'Copa do Brasil': 'CdB', 'Supercopa do Brasil': 'Supercopa', 'Apertura - Charles Miller': 'Apertura', 'Clausura - Leônidas da Silva': 'Clausura',
 };
 const INTER: Record<string, string> = {
   'Copa Libertadores da América': 'Liberta', 'Copa Sul-Americana': 'Sul-Am.', 'Recopa Sul-Americana': 'Recopa',
